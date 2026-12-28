@@ -1,6 +1,6 @@
 # 复现证据索引
 
-本文件记录第 2 轮修复后的实际命令、环境与结果。完整原始日志在 `evidence/runs/`、`evidence/mutants/`、`evidence/clone/`、`evidence/migration/`、`evidence/screenshots/`；版本与种子摘要在 `evidence/` 根目录。
+本文件记录第 3 轮修复后的实际命令、环境与结果。完整原始日志在 `evidence/runs/`、`evidence/mutants/`、`evidence/clone/`、`evidence/migration/`、`evidence/screenshots/`；版本与种子摘要在 `evidence/` 根目录。
 
 ## 1. 环境
 
