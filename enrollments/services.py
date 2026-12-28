@@ -280,7 +280,7 @@ def cancel_enrollment(enrollment_id, now=None):
                 percent = 80
             else:
                 percent = 50
-            refund_cents = (enrollment.price_cents * percent + 50) // 100
+            refund_cents = (course.price_cents * percent + 50) // 100
 
         enrollment.status = Enrollment.Status.CANCELLED
         enrollment.cancelled_at = now
