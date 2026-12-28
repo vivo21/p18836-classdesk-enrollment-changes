@@ -1,0 +1,10 @@
+Query budget probe with 20 extra courses (26 courses total), PostgreSQL 17.6, Django test client and CaptureQueriesContext.
+
+baseline main (verifier query-budget assertion):
+AssertionError: 23 not less than or equal to 6 : 课程总览 SQL 条数 23 超过 6 条
+
+solution-ref (selected from the local seeded database):
+branch=solution-ref home_status=200 home_queries=2 api_status=200 api_queries=1 courses=26
+
+alt-ref (selected from the local seeded database):
+branch=alt-ref home_status=200 home_queries=2 api_status=200 api_queries=1 courses=26

@@ -1,0 +1,11 @@
+{
+  "member_count": 8,
+  "course_count": 6,
+  "enrollment_count": 18,
+  "ledger_count": 18,
+  "member_sha256": "25dcfe7612e4d6672bcd172cc70d88b9b933acd5d0434556dc21e3672f13ad86",
+  "course_sha256": "5099f82435c12fe4de83e375ecd9748be65b7a19f10fc99f3a1aa86022e8605b",
+  "enrollment_sha256": "cb9c0828673b8c81fdbf94d913ce6f986cb38912afa066e69185f5ec039d7c1b",
+  "ledger_sha256": "bf388f2134bb2a279edc31ee75b0e550bbb4e8b22e685a11c98b90e20842ef84",
+  "backfill": {}
+}

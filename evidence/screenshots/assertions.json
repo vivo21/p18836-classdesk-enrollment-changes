@@ -1,0 +1,53 @@
+{
+  "01-home.png": {
+    "url": "http://127.0.0.1:8188/",
+    "status": 200,
+    "labels_found": {
+      "已确认": true,
+      "候补": true,
+      "待确认": true,
+      "基础摄影构图": true,
+      "课程已满": true
+    },
+    "ok": true
+  },
+  "02-early-bird-coupon-course.png": {
+    "url": "http://127.0.0.1:8188/courses/2/",
+    "status": 200,
+    "labels_found": {
+      "早鸟价": true,
+      "优惠码": true,
+      "选择学员": true,
+      "立即报名": true
+    },
+    "ok": true
+  },
+  "03-waitlist-offer-course.png": {
+    "url": "http://127.0.0.1:8188/courses/3/",
+    "status": 200,
+    "labels_found": {
+      "加入候补": true,
+      "候补队列": true,
+      "沈予安": true,
+      "周知夏": true,
+      "待确认": true,
+      "确认名额": true,
+      "放弃名额": true,
+      "候补中": true,
+      "取消候补": true
+    },
+    "ok": true
+  },
+  "04-member-refund-ledger.png": {
+    "url": "http://127.0.0.1:8188/members/1/",
+    "status": 200,
+    "labels_found": {
+      "已取消": true,
+      "报名收费": true,
+      "退款": true,
+      "158.40": true,
+      "基础摄影构图": true
+    },
+    "ok": true
+  }
+}

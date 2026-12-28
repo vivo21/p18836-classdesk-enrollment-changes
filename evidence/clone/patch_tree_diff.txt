@@ -1,0 +1,20 @@
+Patch application and tree equivalence, recorded after LF normalization and before evidence-only commits.
+
+Base clone: main branch, commit 1373265cc4a11e5c3c78e529dab10e59ebe67962
+
+solution/implement.patch:
+  git apply --check solution/implement.patch -> exit 0
+  git apply solution/implement.patch -> exit 0
+  staged tree after apply: 9229e2cba0f02bed24a46c87625a27edc436c6fd
+  solution-ref tree:        9229e2cba0f02bed24a46c87625a27edc436c6fd
+  equal: true (all tracked files, including docs, verifier and patch assets)
+
+alt/fix.patch:
+  git apply --check alt/fix.patch -> exit 0
+  git apply alt/fix.patch -> exit 0
+  staged tree after apply: 09899eac9f00da9784dcd315636960bb82f5da8d
+  alt-ref tree:             09899eac9f00da9784dcd315636960bb82f5da8d
+  equal: true (all tracked files, including docs, verifier and patch assets)
+
+The empty-directory clone test results for the six branches and for the two
+patch-applied clones are in this directory as raw UTF-8 output.

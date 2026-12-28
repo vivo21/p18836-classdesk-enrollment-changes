@@ -1,0 +1,432 @@
+Creating test database for alias 'default'...
+Found 45 test(s).
+System check identified no issues (0 silenced).
+EEEEEFFEFFE.EEEEEEEEEEEFFFFFFEFFFE..F...seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+.FFEF
+======================================================================
+ERROR: test_cr1_accept_after_sweep_is_not_offered (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 199, in test_cr1_accept_after_sweep_is_not_offered
+    offered_id = self._enroll(self.members[2]).json()["enrollment"]["id"]
+KeyError: 'enrollment'
+
+======================================================================
+ERROR: test_cr1_accept_offer_confirms_and_charges_once (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 128, in test_cr1_accept_offer_confirms_and_charges_once
+    waitlist_id = self._enroll(self.members[2]).json()["enrollment"]["id"]
+KeyError: 'enrollment'
+
+======================================================================
+ERROR: test_cr1_cancel_confirm_offers_fifo_and_holds_seat (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 90, in test_cr1_cancel_confirm_offers_fifo_and_holds_seat
+    waitlisted.append(self._enroll(member).json()["enrollment"]["id"])
+KeyError: 'enrollment'
+
+======================================================================
+ERROR: test_cr1_cancel_offered_promotes_next_and_refunds_zero (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 239, in test_cr1_cancel_offered_promotes_next_and_refunds_zero
+    offered_id = self._enroll(self.members[2]).json()["enrollment"]["id"]
+KeyError: 'enrollment'
+
+======================================================================
+ERROR: test_cr1_cancel_waitlisted_does_not_promote (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 255, in test_cr1_cancel_waitlisted_does_not_promote
+    wait_id = self._enroll(self.members[2]).json()["enrollment"]["id"]
+KeyError: 'enrollment'
+
+======================================================================
+ERROR: test_cr1_decline_offer_promotes_next_without_charge (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 152, in test_cr1_decline_offer_promotes_next_without_charge
+    offered_id = self._enroll(self.members[2]).json()["enrollment"]["id"]
+KeyError: 'enrollment'
+
+======================================================================
+ERROR: test_cr1_offered_seat_blocks_new_enrollment_after_queue_empties (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 221, in test_cr1_offered_seat_blocks_new_enrollment_after_queue_empties
+    waiting_id = self._enroll(self.members[1], course).json()["enrollment"]["id"]
+KeyError: 'enrollment'
+
+======================================================================
+ERROR: test_cr1_sweep_expires_overdue_offer_and_is_idempotent (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 171, in test_cr1_sweep_expires_overdue_offer_and_is_idempotent
+    offered_id = self._enroll(self.members[2]).json()["enrollment"]["id"]
+KeyError: 'enrollment'
+
+======================================================================
+ERROR: test_cr2_coupon_cap_limits_discount (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 235, in get_model
+    return self.models[model_name.lower()]
+KeyError: 'coupon'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr2_pricing.py", line 113, in test_cr2_coupon_cap_limits_discount
+    make_coupon("CAP50", percent_off=50, max_discount_cents=5000)
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\support.py", line 50, in make_coupon
+    Coupon = apps.get_model("enrollments", "Coupon")
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\registry.py", line 213, in get_model
+    return app_config.get_model(model_name, require_ready=require_ready)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 237, in get_model
+    raise LookupError(
+LookupError: App 'enrollments' doesn't have a 'Coupon' model.
+
+======================================================================
+ERROR: test_cr2_coupon_discount_rounds_half_up_exactly (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 235, in get_model
+    return self.models[model_name.lower()]
+KeyError: 'coupon'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr2_pricing.py", line 102, in test_cr2_coupon_discount_rounds_half_up_exactly
+    make_coupon("ROUND10", percent_off=10, max_discount_cents=99999)
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\support.py", line 50, in make_coupon
+    Coupon = apps.get_model("enrollments", "Coupon")
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\registry.py", line 213, in get_model
+    return app_config.get_model(model_name, require_ready=require_ready)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 237, in get_model
+    raise LookupError(
+LookupError: App 'enrollments' doesn't have a 'Coupon' model.
+
+======================================================================
+ERROR: test_cr2_coupon_is_single_open_use_per_member_across_courses (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 235, in get_model
+    return self.models[model_name.lower()]
+KeyError: 'coupon'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr2_pricing.py", line 136, in test_cr2_coupon_is_single_open_use_per_member_across_courses
+    make_coupon("ONCE", percent_off=20, max_discount_cents=3000)
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\support.py", line 50, in make_coupon
+    Coupon = apps.get_model("enrollments", "Coupon")
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\registry.py", line 213, in get_model
+    return app_config.get_model(model_name, require_ready=require_ready)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 237, in get_model
+    raise LookupError(
+LookupError: App 'enrollments' doesn't have a 'Coupon' model.
+
+======================================================================
+ERROR: test_cr2_coupon_percent_applies_to_early_bird_subtotal (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr2_pricing.py", line 82, in test_cr2_coupon_percent_applies_to_early_bird_subtotal
+    course = make_course(
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\support.py", line 32, in make_course
+    return Course.objects.create(
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\manager.py", line 87, in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\query.py", line 679, in create
+    obj = self.model(**kwargs)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\base.py", line 567, in __init__
+    raise TypeError(
+TypeError: Course() got unexpected keyword arguments: 'early_bird_price_cents', 'early_bird_until'
+
+======================================================================
+ERROR: test_cr2_coupon_reserved_while_waitlisted_and_released_on_cancel (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 235, in get_model
+    return self.models[model_name.lower()]
+KeyError: 'coupon'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr2_pricing.py", line 160, in test_cr2_coupon_reserved_while_waitlisted_and_released_on_cancel
+    make_coupon("HOLD", percent_off=10, max_discount_cents=5000)
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\support.py", line 50, in make_coupon
+    Coupon = apps.get_model("enrollments", "Coupon")
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\registry.py", line 213, in get_model
+    return app_config.get_model(model_name, require_ready=require_ready)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 237, in get_model
+    raise LookupError(
+LookupError: App 'enrollments' doesn't have a 'Coupon' model.
+
+======================================================================
+ERROR: test_cr2_course_page_shows_early_bird_and_coupon_field (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr2_pricing.py", line 218, in test_cr2_course_page_shows_early_bird_and_coupon_field
+    course = make_course(
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\support.py", line 32, in make_course
+    return Course.objects.create(
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\manager.py", line 87, in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\query.py", line 679, in create
+    obj = self.model(**kwargs)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\base.py", line 567, in __init__
+    raise TypeError(
+TypeError: Course() got unexpected keyword arguments: 'early_bird_price_cents', 'early_bird_until'
+
+======================================================================
+ERROR: test_cr2_early_bird_used_strictly_before_cutoff_and_locked (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr2_pricing.py", line 36, in test_cr2_early_bird_used_strictly_before_cutoff_and_locked
+    course = make_course(
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\support.py", line 32, in make_course
+    return Course.objects.create(
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\manager.py", line 87, in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\query.py", line 679, in create
+    obj = self.model(**kwargs)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\base.py", line 567, in __init__
+    raise TypeError(
+TypeError: Course() got unexpected keyword arguments: 'early_bird_price_cents', 'early_bird_until'
+
+======================================================================
+ERROR: test_cr2_invalid_coupon_statuses_do_not_create_enrollment (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 235, in get_model
+    return self.models[model_name.lower()]
+KeyError: 'coupon'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr2_pricing.py", line 123, in test_cr2_invalid_coupon_statuses_do_not_create_enrollment
+    make_coupon("OFF", active=False)
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\support.py", line 50, in make_coupon
+    Coupon = apps.get_model("enrollments", "Coupon")
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\registry.py", line 213, in get_model
+    return app_config.get_model(model_name, require_ready=require_ready)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 237, in get_model
+    raise LookupError(
+LookupError: App 'enrollments' doesn't have a 'Coupon' model.
+
+======================================================================
+ERROR: test_cr2_regular_price_at_or_after_early_bird_cutoff (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr2_pricing.py", line 66, in test_cr2_regular_price_at_or_after_early_bird_cutoff
+    course = make_course(
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\support.py", line 32, in make_course
+    return Course.objects.create(
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\manager.py", line 87, in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\query.py", line 679, in create
+    obj = self.model(**kwargs)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\base.py", line 567, in __init__
+    raise TypeError(
+TypeError: Course() got unexpected keyword arguments: 'early_bird_price_cents', 'early_bird_until'
+
+======================================================================
+ERROR: test_cr2_waitlisted_quote_stays_locked_through_accept (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr2_pricing.py", line 178, in test_cr2_waitlisted_quote_stays_locked_through_accept
+    course = make_course(
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\support.py", line 32, in make_course
+    return Course.objects.create(
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\manager.py", line 87, in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\query.py", line 679, in create
+    obj = self.model(**kwargs)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\db\models\base.py", line 567, in __init__
+    raise TypeError(
+TypeError: Course() got unexpected keyword arguments: 'early_bird_price_cents', 'early_bird_until'
+
+======================================================================
+ERROR: test_cr3_offered_cancel_releases_and_promotes_next (verifier.test_cr3_refunds.RefundTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 134, in test_cr3_offered_cancel_releases_and_promotes_next
+    offered_id = enroll(self.client, offered_member, course).json()["enrollment"]["id"]
+KeyError: 'enrollment'
+
+======================================================================
+ERROR: test_cr3_waitlisted_cancel_refunds_zero_and_no_promotion (verifier.test_cr3_refunds.RefundTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 116, in test_cr3_waitlisted_cancel_refunds_zero_and_no_promotion
+    self.assertEqual(waiting.json()["enrollment"]["status"], "waitlisted")
+KeyError: 'enrollment'
+
+======================================================================
+ERROR: test_cr2_concurrent_same_coupon_same_member_two_courses (verifier.test_cr2_pricing.CouponConcurrencyTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 235, in get_model
+    return self.models[model_name.lower()]
+KeyError: 'coupon'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr2_pricing.py", line 238, in test_cr2_concurrent_same_coupon_same_member_two_courses
+    make_coupon("RACE", percent_off=10, max_discount_cents=5000)
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\support.py", line 50, in make_coupon
+    Coupon = apps.get_model("enrollments", "Coupon")
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\registry.py", line 213, in get_model
+    return app_config.get_model(model_name, require_ready=require_ready)
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\.venv\lib\site-packages\django\apps\config.py", line 237, in get_model
+    raise LookupError(
+LookupError: App 'enrollments' doesn't have a 'Coupon' model.
+
+======================================================================
+FAIL: test_cr1_course_ui_labels_and_waitlist_actions (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 286, in test_cr1_course_ui_labels_and_waitlist_actions
+    self.assertIn(label, text)
+AssertionError: '候补队列' not found in '栖木工坊 · 课程报名台 课程总览 候补界面课 开课时间：2027年1月4日 22:41 学费： ¥100.00 名额：1 人 已确认：0 人 剩余 1 个名额 报名 选择学员 学员1 学员2 学员3 学员4 学员5 学员6 立即报名 已确认学员 学员 状态 实付 报名时间 操作 还没有已确认的报名。'
+
+======================================================================
+FAIL: test_cr1_dashboard_query_budget_is_bounded (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 305, in test_cr1_dashboard_query_budget_is_bounded
+    self.assertLessEqual(
+AssertionError: 23 not less than or equal to 6 : 课程总览 SQL 条数 23 超过 6 条
+
+======================================================================
+FAIL: test_cr1_duplicate_open_enrollment_is_rejected (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 74, in test_cr1_duplicate_open_enrollment_is_rejected
+    self.assertEqual(second.status_code, 409)
+AssertionError: 201 != 409
+
+======================================================================
+FAIL: test_cr1_full_course_waitlists_without_charging (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 53, in test_cr1_full_course_waitlists_without_charging
+    self.assertEqual(third.status_code, 201)
+AssertionError: 409 != 201
+
+======================================================================
+FAIL: test_cr3_boundary_48h_is_eighty_percent (verifier.test_cr3_refunds.RefundTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 77, in test_cr3_boundary_48h_is_eighty_percent
+    self.assertEqual(response.json()["refund_cents"], 8000)
+AssertionError: 0 != 8000
+
+======================================================================
+FAIL: test_cr3_boundary_seven_days_is_full_refund (verifier.test_cr3_refunds.RefundTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 85, in test_cr3_boundary_seven_days_is_full_refund
+    self.assertEqual(response.json()["refund_cents"], 10000)
+AssertionError: 0 != 10000
+
+======================================================================
+FAIL: test_cr3_eighty_percent_between_48h_and_7d (verifier.test_cr3_refunds.RefundTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 59, in test_cr3_eighty_percent_between_48h_and_7d
+    self.assertEqual(response.json()["refund_cents"], 9876)
+AssertionError: 0 != 9876
+
+======================================================================
+FAIL: test_cr3_fifty_percent_under_48h_half_up (verifier.test_cr3_refunds.RefundTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 65, in test_cr3_fifty_percent_under_48h_half_up
+    self.assertEqual(response.json()["refund_cents"], 3943)
+AssertionError: 0 != 3943
+
+======================================================================
+FAIL: test_cr3_full_refund_at_least_seven_days (verifier.test_cr3_refunds.RefundTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 47, in test_cr3_full_refund_at_least_seven_days
+    self.assertEqual(body["refund_cents"], 10000)
+AssertionError: 0 != 10000
+
+======================================================================
+FAIL: test_cr3_member_page_shows_chinese_refund_ledger (verifier.test_cr3_refunds.RefundTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 174, in test_cr3_member_page_shows_chinese_refund_ledger
+    self.assertEqual(len(refunds), 1)
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_cr3_refund_uses_locked_price_not_current_course_price (verifier.test_cr3_refunds.RefundTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 167, in test_cr3_refund_uses_locked_price_not_current_course_price
+    self.assertEqual(response.json()["refund_cents"], 10000)
+AssertionError: 0 != 10000
+
+======================================================================
+FAIL: test_cr3_repeated_cancel_is_idempotent_single_refund (verifier.test_cr3_refunds.RefundTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 153, in test_cr3_repeated_cancel_is_idempotent_single_refund
+    self.assertEqual(first.json()["refund_cents"], 8000)
+AssertionError: 0 != 8000
+
+======================================================================
+FAIL: test_cr3_started_course_cancel_rejected (verifier.test_cr3_refunds.RefundTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 101, in test_cr3_started_course_cancel_rejected
+    self.assertEqual(response.status_code, 409)
+AssertionError: 200 != 409
+
+======================================================================
+FAIL: test_regression_form_cancel_redirects_to_member (verifier.test_regression.RegressionTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_regression.py", line 64, in test_regression_form_cancel_redirects_to_member
+    self.assertIn("退款", text)
+AssertionError: '退款' not found in '栖木工坊 · 课程报名台 课程总览 报名已取消。 回归学员 学员编号：108 报名记录 课程 状态 金额 报名时间 取消时间 操作 回归测试课 已取消 ¥100.00 2026年12月28日 22:41 2026年12月28日 22:41 — 账单明细 类型 金额 说明 时间 报名收费 ¥100.00 课程报名收费 2026年12月28日 22:41'
+
+======================================================================
+FAIL: test_cr1_concurrency_duplicate_member_single_open (verifier.test_cr1_waitlist.WaitlistConcurrencyTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 385, in test_cr1_concurrency_duplicate_member_single_open
+    self.assertEqual(statuses.count(201), 1, msg=f"并发结果={statuses}")
+AssertionError: 8 != 1 : 并发结果=[201, 201, 201, 201, 201, 201, 201, 201]
+
+======================================================================
+FAIL: test_cr1_concurrency_last_seats_not_oversold (verifier.test_cr1_waitlist.WaitlistConcurrencyTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr1_waitlist.py", line 344, in test_cr1_concurrency_last_seats_not_oversold
+    self.assertEqual(statuses.count("confirmed"), 3)
+AssertionError: 10 != 3
+
+======================================================================
+FAIL: test_cr3_concurrent_cancel_creates_one_refund (verifier.test_cr3_refunds.RefundConcurrencyTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\tmp\p18836-clone-main-1228\verifier\test_cr3_refunds.py", line 213, in test_cr3_concurrent_cancel_creates_one_refund
+    self.assertTrue(all(item[1]["refund_cents"] == 10000 for item in results), msg=f"并发结果={results}")
+AssertionError: False is not true : 并发结果=[(200, {'enrollment': {'id': 1, 'member_id': 1, 'course_id': 1, 'status': 'cancelled', 'price_cents': 10000, 'created_at': '2026-12-28T14:41:41.206184+00:00', 'cancelled_at': '2026-12-28T14:41:41.343551+00:00'}, 'refund_cents': 0}), (200, {'enrollment': {'id': 1, 'member_id': 1, 'course_id': 1, 'status': 'cancelled', 'price_cents': 10000, 'created_at': '2026-12-28T14:41:41.206184+00:00', 'cancelled_at': '2026-12-28T14:41:41.346554+00:00'}, 'refund_cents': 0}), (200, {'enrollment': {'id': 1, 'member_id': 1, 'course_id': 1, 'status': 'cancelled', 'price_cents': 10000, 'created_at': '2026-12-28T14:41:41.206184+00:00', 'cancelled_at': '2026-12-28T14:41:41.341550+00:00'}, 'refund_cents': 0}), (200, {'enrollment': {'id': 1, 'member_id': 1, 'course_id': 1, 'status': 'cancelled', 'price_cents': 10000, 'created_at': '2026-12-28T14:41:41.206184+00:00', 'cancelled_at': '2026-12-28T14:41:41.343551+00:00'}, 'refund_cents': 0}), (200, {'enrollment': {'id': 1, 'member_id': 1, 'course_id': 1, 'status': 'cancelled', 'price_cents': 10000, 'created_at': '2026-12-28T14:41:41.206184+00:00', 'cancelled_at': '2026-12-28T14:41:41.346554+00:00'}, 'refund_cents': 0}), (200, {'enrollment': {'id': 1, 'member_id': 1, 'course_id': 1, 'status': 'cancelled', 'price_cents': 10000, 'created_at': '2026-12-28T14:41:41.206184+00:00', 'cancelled_at': '2026-12-28T14:41:41.346554+00:00'}, 'refund_cents': 0}), (200, {'enrollment': {'id': 1, 'member_id': 1, 'course_id': 1, 'status': 'cancelled', 'price_cents': 10000, 'created_at': '2026-12-28T14:41:41.206184+00:00', 'cancelled_at': '2026-12-28T14:41:41.346554+00:00'}, 'refund_cents': 0}), (200, {'enrollment': {'id': 1, 'member_id': 1, 'course_id': 1, 'status': 'cancelled', 'price_cents': 10000, 'created_at': '2026-12-28T14:41:41.206184+00:00', 'cancelled_at': '2026-12-28T14:41:41.341550+00:00'}, 'refund_cents': 0})]
+
+----------------------------------------------------------------------
+Ran 45 tests in 3.312s
+
+FAILED (failures=17, errors=21)
+Destroying test database for alias 'default'...

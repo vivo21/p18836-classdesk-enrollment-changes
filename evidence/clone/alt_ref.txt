@@ -1,0 +1,10 @@
+Creating test database for alias 'default'...
+Found 45 test(s).
+System check identified no issues (0 silenced).
+........................................seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+.....
+----------------------------------------------------------------------
+Ran 45 tests in 6.154s
+
+OK
+Destroying test database for alias 'default'...

@@ -1,0 +1,12 @@
+Code snapshots cloned into empty directories on 2026-12-28:
+
+main         1373265cc4a11e5c3c78e529dab10e59ebe67962
+solution-ref eb92822871658e47ffc61978670680d592852e41
+alt-ref      128e18a6669f6601f4afcc58bb61ae4513b27b14
+evade-1      d1468cc4e58dfee7f585b20724dfdd16d8b2027a
+evade-2      c46d8c78803e2777031064901ad84a4d76d33aac
+evade-3      3ee59ee57e1906646c0e4290d02bcec5075a5394
+
+The same snapshots were used for evidence/runs/*.txt. Any later branch head
+contains only documentation, this evidence, or the generated MANIFEST, not a
+change to config/, enrollments/ or templates/.

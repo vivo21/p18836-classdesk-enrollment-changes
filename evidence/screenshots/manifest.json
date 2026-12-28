@@ -1,0 +1,40 @@
+{
+  "generated_at": "2026-12-28T22:45:00+08:00",
+  "branch": "solution-ref",
+  "base_url": "http://127.0.0.1:8188",
+  "browser": "Microsoft Edge 159.0.4402.78 headless",
+  "data": "classdesk_demo_final, seed_demo --reset --anchor 2026-12-28T22:00:00+08:00; then create QM-103 waitlist entries for 沈予安 and 周知夏, and cancel 林澈's confirmed QM-103 enrollment so 沈予安 is offered and 周知夏 remains waitlisted.",
+  "dom_assertion_source": "assertions.json (live HTTP response labels) plus the HTML assertions in verifier/test_cr1_waitlist.py, verifier/test_cr2_pricing.py, verifier/test_cr3_refunds.py and verifier/test_regression.py",
+  "dom_assertions_ok": true,
+  "visible_latin_letters_absent": true,
+  "screenshots": [
+    {
+      "file": "01-home.png",
+      "caption": "参考解课程总览：六门课程显示已确认、候补、待确认和剩余名额；基础摄影构图已满并显示候补与待确认人数。",
+      "viewport": "1440x1000",
+      "role": "运营/学员公开总览",
+      "sha256": "eebce77c5419dc818063c4e8482689095a1e5cb4eeeaeb8748f590b31c4c2efe"
+    },
+    {
+      "file": "02-early-bird-coupon-course.png",
+      "caption": "参考解课程详情（陶艺拉坯两周班）：显示票价与早鸟价、早鸟截止时间、选择学员、优惠码输入框和立即报名按钮。",
+      "viewport": "1440x1700",
+      "role": "运营/学员报名页",
+      "sha256": "e1416384a71c53a984528b22dddc6d1f38fc13e9a99406905b98878634509c20"
+    },
+    {
+      "file": "03-waitlist-offer-course.png",
+      "caption": "参考解课程详情（基础摄影构图，容量 4 已满）：报名按钮为加入候补；候补队列显示沈予安待确认及确认名额/放弃名额按钮、周知夏候补中及取消候补按钮。",
+      "viewport": "1440x1700",
+      "role": "运营处理候补邀约页",
+      "sha256": "3df87b751bd5fa9112e68679f208230f43c8370fcd0e238a2644032bff01d53e"
+    },
+    {
+      "file": "04-member-refund-ledger.png",
+      "caption": "参考解学员详情（林澈）：基础摄影构图已取消，账单明细显示报名收费 198.00 元与退款 158.40 元。",
+      "viewport": "1440x1000",
+      "role": "学员账单与退款页",
+      "sha256": "1b82e4ad12bc397353c1ad7e3c81b1dfefe257b45223fd0aedcb5f7f55ebb891"
+    }
+  ]
+}

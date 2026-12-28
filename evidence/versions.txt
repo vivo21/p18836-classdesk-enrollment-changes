@@ -1,0 +1,11 @@
+python 3.10.11 Windows-10-10.0.26300-SP0
+django 5.1.15
+psycopg 3.3.11
+Django 5.1.15
+psycopg 3.3.11
+psycopg-binary 3.3.11
+asgiref 3.12.1
+sqlparse 0.6.1
+typing_extensions 4.16.0
+tzdata 2026.6
+postgresql 17.6

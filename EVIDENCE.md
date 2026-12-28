@@ -64,7 +64,7 @@ PostgreSQL 17.6 @ 127.0.0.1:5433
 
 ## 5. 迁移升级
 
-`evidence/migration/solution.txt` 与 `evidence/migration/alt.txt` 记录：
+`evidence/migration/solution_before.json`、`solution_after.json` 与 `alt_before.json`、`alt_after.json` 记录：
 
 1. 在空数据库上按 `main` 迁移并执行 `seed_demo --reset --anchor 2026-12-28T22:00:00+08:00`。
 2. 计算原有四张业务表在 v1 列上的行数、金额与内容哈希。
@@ -76,8 +76,19 @@ PostgreSQL 17.6 @ 127.0.0.1:5433
 - 课程总览在 20 门额外课程下：基线 23 条 SQL，超过 6 条预算；参考解与替代解使用聚合/子查询，均满足预算（实测见 `evidence/queries.txt`）。
 - 并发测试的触发器定义与断言在 `verifier/test_cr1_waitlist.py`、`test_cr2_pricing.py`、`test_cr3_refunds.py`；原始日志显示通过。
 
-## 7. 已知取舍
+## 7. 页面截图证据
 
-- 页面没有引入 JavaScript 框架，交互通过服务端表单完成；契约要求的展开、确认、取消与账单路径由渲染文本和重定向测试覆盖。
+`evidence/screenshots/` 含四张由 Microsoft Edge 159.0.4402.78 无头模式抓取的真实页面：
+
+- `01-home.png`：课程总览，显示已确认、候补、待确认与课程已满状态。
+- `02-early-bird-coupon-course.png`：早鸟价、早鸟截止、优惠码输入与立即报名。
+- `03-waitlist-offer-course.png`：容量已满的课程，候补队列中同时存在待确认邀约与候补中记录，按钮为确认名额、放弃名额、取消候补、加入候补。
+- `04-member-refund-ledger.png`：已取消报名及 158.40 元退款账单。
+
+`manifest.json` 记录每张图的尺寸、角色、caption、数据场景与 SHA-256，四个哈希互不相同。`assertions.json` 是服务器实时响应的标签断言，四页全部为 `ok: true`；`verifier/` 的页面用例同时检查可见文本无拉丁字母。截图在 `solution-ref` 上生成，演示库为 `classdesk_demo_final`，场景由 `prepare_screenshot_data.py` 对应的两次候补报名与一次取消产生。
+
+## 8. 已知取舍
+
+- 页面没有引入 JavaScript 框架，交互通过服务端表单完成；契约要求的展开、确认、取消与账单路径由渲染文本、重定向测试和真实浏览器截图共同覆盖。
 - 外部支付、身份认证、后台管理、邮件通知与自动定时清理不在范围；过期由 `/api/ops/sweep/` 的 `as_of` 显式推进，便于确定性复现。
 - 两套参考实现保留 `Enrollment`、`Course`、`Coupon` 的基础字段名以供验收夹具创建数据；新增报价、邀约、优惠占用与退款记账的内部机制故意不同，证明 verifier 不绑定参考解实现。
