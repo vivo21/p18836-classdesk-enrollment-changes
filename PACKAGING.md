@@ -2,21 +2,21 @@
 
 ## 1. 两个完全不同的使用面
 
-本仓库同时承载「给客户的出题交付包」与「给解题模型的初始 workspace」，必须按分支隔离：
+本任务用**两个公开仓库**隔离两个使用面，答案仓库不再承载初始 workspace 分支：
 
 | 面 | 所在位置 | 内容 | 给谁 |
 |---|---|---|---|
-| 干净初始 workspace | orphan 分支 `workspace`（单提交、无父提交） | 仅 v1 应用与解题者视角的任务/契约 | 解题模型、做题人 |
+| 干净初始 workspace | 独立仓库 `vivo21/p18836-classdesk-workspace`，`workspace` 分支（单提交、无父提交、无其他分支） | 仅 v1 应用与解题者视角的任务/契约 | 解题模型、做题人 |
 | 出题交付包 | `candidate` 分支（最终发布后为 `main`） | 初始工程来源、verifier、两套参考解、规避样本、审查变体、证据与授权 | 出题方、独立审查、最终验收 |
 | 参考实现 | `solution-ref`、`alt-ref` | 两套机制不同的正确实现 | 审核与判分 |
 | 规避样本 | `evade-1`、`evade-2`、`evade-3` | 每个只在参考解上注入一条规则缺陷 | 验证 verifier 的区分度 |
 
-**不要把 `candidate` / `main` 分支交给解题模型。**
-这两个分支包含 `solution/implement.patch`、`alt/fix.patch`、`evidence/evasion/`、`evidence/mutants/`、本文件、`EVIDENCE.md`、`SELF-CHECK.md`、`trajectory.md` 与带答案导航的 `README.md`。
+**不要把 `p18836-classdesk-enrollment-changes` 仓库交给解题模型。**
+该仓库的 `candidate` / `main` 及参考分支包含 `solution/implement.patch`、`alt/fix.patch`、`evidence/evasion/`、`evidence/mutants/`、本文件、`EVIDENCE.md`、`SELF-CHECK.md`、`trajectory.md` 与带答案导航的 `README.md`。初始 workspace 只存在于独立仓库 `p18836-classdesk-workspace`；两仓库没有任何共享 ref、父提交或对象来源。
 
 ## 2. 干净初始 workspace
 
-`workspace` 分支只包含：
+独立仓库 `vivo21/p18836-classdesk-workspace` 的 `workspace` 分支只包含：
 
 - `TASK.md`：解题者视角的三轮变更说明，不含分支、补丁、规避样本或出题交付指令。
 - `README.md`：只说明 v1 工程、运行方式与变更单入口。
@@ -29,15 +29,11 @@
 提取方式二选一：
 
 ```powershell
-git clone --branch workspace --single-branch https://github.com/vivo21/p18836-classdesk-enrollment-changes classdesk-workspace
+git clone --branch workspace --single-branch https://github.com/vivo21/p18836-classdesk-workspace classdesk-workspace
 git -C classdesk-workspace log --oneline --all
 ```
 
-```powershell
-git archive --format=tar.gz --output=classdesk-workspace.tar.gz workspace
-```
-
-克隆后 `git log --oneline --all` 只有一条 workspace 提交，无法通过父提交、其他 refs 或打包文档找到答案。交付给解题模型的应是上述目录/归档，而不是 `candidate` / `main` 的归档。
+克隆后 `git log --oneline --all` 只有一条 workspace 提交，`git branch -a` 只有 `workspace`，且该提交没有 parent；无法通过父提交、其他 refs、该仓库远程或打包文档找到答案。交付给解题模型的应是这个独立仓库，而不是 `p18836-classdesk-enrollment-changes` 的任何分支或归档。
 
 ## 3. 应用代码补丁与清单边界
 
@@ -86,7 +82,7 @@ verifier 共 64 例，使用本机 PostgreSQL 17.6 的临时测试库，测试�
 
 ## 6. 出题交付指令
 
-1. 保持 `workspace` 为干净 orphan 分支；任何答案、证据、verifier、打包说明都只进入 `candidate` / `main` 及其答案分支。
+1. 保持独立仓库 `p18836-classdesk-workspace` 只有一个 orphan `workspace` 分支；任何答案、证据、verifier、打包说明都只进入 `p18836-classdesk-enrollment-changes` 的 `candidate` / `main` 及其答案分支。
 2. 修改 `config/`、`enrollments/`、`templates/` 后重跑 64 例；修改 verifier 也必须六分支共用同一份。
 3. `solution-ref`、`alt-ref`、`evade-*` 各自的 `MANIFEST.sha256` 用 `python scripts/update_manifest.py` 在该分支工作树生成；不要在 main 上复制参考分支清单。
 4. 保持冻结：执行会话不推 `main`、不调用 `POST /solution`、不提交知识包；最终发布与知识包由用户/工作台放行。

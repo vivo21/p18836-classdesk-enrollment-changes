@@ -3,7 +3,7 @@
 # 栖木工坊课程报名台 · 出题交付包
 
 > **这是含答案的出题/验证交付包，不是交给解题模型的初始 workspace。**
-> 干净的初始 workspace 在独立 orphan 分支 `workspace`，只含 v1 应用、合成种子、三份变更单和 API/UI 契约，不含参考补丁、答案说明、verifier、证据或任何父提交历史。给解题模型前请按 [PACKAGING.md](PACKAGING.md) 的提取方式只提供该分支。
+> 干净的初始 workspace 在**独立公开仓库** `https://github.com/vivo21/p18836-classdesk-workspace` 的 `workspace` 分支（orphan 单提交），只含 v1 应用、确定性合成种子、解题者 TASK/README、三份变更单和 API/UI 契约，不含参考补丁、答案说明、verifier、证据、答案分支或任何父提交历史。给解题模型前只提供该独立仓库。
 
 一个面向数据采集与评测的 Django + PostgreSQL 中等难度「需求变更」全栈题包。学员拿到已经上线的 v1 报名台，按三份连续变更单完成名额与候补、计价与优惠、取消退款，并保持旧数据与旧流程可用。
 
@@ -11,12 +11,11 @@
 
 ## 初始 workspace 提取
 ```powershell
-git clone --branch workspace --single-branch https://github.com/vivo21/p18836-classdesk-enrollment-changes classdesk-workspace
-# 或从本仓库导出
-git archive --format=tar.gz --output=classdesk-workspace.tar.gz workspace
+git clone --branch workspace --single-branch https://github.com/vivo21/p18836-classdesk-workspace classdesk-workspace
+git -C classdesk-workspace log --oneline --all
 ```
 
-`workspace` 是 orphan 单提交分支，不含父提交；只包含 `TASK.md`（解题者视角）、`README`、`changes/`、`docs/API.md`、`docs/UI.md`、`config/`、`enrollments/` v1、`templates/`、`manage.py`、`requirements.txt`、`.env.example`、`.gitignore`、`.gitattributes`。详见 [PACKAGING.md](PACKAGING.md)。
+`workspace` 是独立仓库中的 orphan 单提交，不含父提交和其他分支；只包含 `TASK.md`（解题者视角）、`README`、`changes/`、`docs/API.md`、`docs/UI.md`、`config/`、`enrollments/` v1、`templates/`、`manage.py`、`requirements.txt`、`.env.example`、`.gitignore`、`.gitattributes`。详见 [PACKAGING.md](PACKAGING.md)。
 
 ## 快速开始（在本交付包分支验证）
 环境要求：Python 3.10+、PostgreSQL 17.6（本机端口 5433）、requirements.txt 中的两个直接依赖。
@@ -46,11 +45,11 @@ python -m venv .venv
 - [API 契约](docs/API.md) 与 [页面契约](docs/UI.md)：公开字段、错误码、中文标签与操作。
 
 ## 参考解、替代解与规避样本
-`candidate`（以及最终发布后的 `main`）是本交付包分支；它含全部答案材料。`workspace` 是干净初始 workspace。
+`candidate`（以及最终发布后的 `main`）是本交付包仓库；它含全部答案材料。干净初始 workspace 位于独立仓库 `vivo21/p18836-classdesk-workspace`，与本仓库的答案分支完全分离。
 
 | 分支 | 作用 | 64 例结果 |
 |---|---|---|
-| `workspace` | 解题者初始 workspace（orphan，单提交） | 仅 v1，自带 4 个 v1 冒烟测试；不含 verifier |
+| 独立仓库 `p18836-classdesk-workspace` 的 `workspace` | 解题者初始 workspace（orphan，单提交） | 仅 v1，自带 4 个 v1 冒烟测试；不含 verifier、答案或父历史 |
 | `candidate` / 本地 `main` | 出题交付包、共享文档、verifier 与证据 | 见下方 `main` 基线结果 |
 | `solution-ref` | 第一套正确实现：课程行锁、部分唯一约束、报名内报价快照、账单条件唯一退款 | 64/64 通过 |
 | `alt-ref` | 第二套正确实现：事务级 advisory lock、独立优惠占用表、不同快照字段、RawSQL 聚合、Decimal ROUND_HALF_UP | 64/64 通过 |
