@@ -26,7 +26,7 @@
               {% else %}
                 <span class="badge">剩余 {{ course.remaining }} 个名额</span>
               {% endif %}
-              <div class="muted">已确认 {{ course.confirmed_count }} 人</div>
+              <div class="muted">已确认 {{ course.confirmed_count }} 人　候补 {{ course.waitlist_count }} 人　待确认 {{ course.offered_count }} 人</div>
             </td>
             <td><a href="{% url 'course_detail' course.pk %}">查看详情</a></td>
           </tr>

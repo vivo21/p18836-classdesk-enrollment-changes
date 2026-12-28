@@ -4,15 +4,16 @@
   <section class="panel">
     <h2>{{ course.title }}</h2>
     <p class="muted">开课时间：{{ course.start_at|date:"Y年n月j日 H:i" }}</p>
-    <p>学费：<span class="price">¥{{ course.price_cents|money }}</span>　名额：{{ course.capacity }} 人　已确认：{{ course.confirmed_count }} 人</p>
+    <p>票价：<span class="price">¥{{ course.price_cents|money }}</span>{% if course.early_bird_active %}　早鸟价：<span class="price">¥{{ course.early_bird_price_cents|money }}</span>（早鸟截止：{{ course.early_bird_until|date:"Y年n月j日 H:i" }}）{% endif %}</p>
+    <p>名额：{{ course.capacity }} 人　已确认：{{ course.confirmed_count }} 人　候补：{{ course.waitlist_count }} 人　待确认：{{ course.offered_count }} 人</p>
     {% if course.is_full %}
       <p><span class="badge full">课程已满</span></p>
     {% else %}
       <p><span class="badge">剩余 {{ course.remaining }} 个名额</span></p>
     {% endif %}
     <h3>报名</h3>
-    {% if course.is_full %}
-      <p>当前名额已满，暂时无法报名。</p>
+    {% if not course.can_enroll %}
+      <p>课程已经开始，当前不再接受报名。</p>
     {% else %}
       <form method="post" action="{% url 'course_enroll_form' course.pk %}">
         {% csrf_token %}
@@ -22,7 +23,9 @@
             <option value="{{ member.pk }}">{{ member.name }}</option>
           {% endfor %}
         </select>
-        <p><button type="submit">立即报名</button></p>
+        <label for="coupon_code">优惠码</label>
+        <input type="text" name="coupon_code" id="coupon_code" autocomplete="off">
+        <p><button type="submit">{% if course.is_full or course.waitlist_count %}加入候补{% else %}立即报名{% endif %}</button></p>
       </form>
     {% endif %}
   </section>
@@ -46,6 +49,41 @@
           </tr>
         {% empty %}
           <tr><td colspan="5">还没有已确认的报名。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="panel">
+    <h3>候补队列</h3>
+    <table>
+      <thead><tr><th>名次</th><th>学员</th><th>状态</th><th>报名时间</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for enrollment in queue %}
+          <tr>
+            <td>{% if enrollment.status == "waitlisted" %}{{ enrollment.waitlist_position }}{% else %}—{% endif %}</td>
+            <td><a href="{% url 'member_detail' enrollment.member.pk %}">{{ enrollment.member.name }}</a></td>
+            <td>{{ enrollment.get_status_display }}</td>
+            <td>{{ enrollment.created_at|date:"Y年n月j日 H:i" }}</td>
+            <td>
+              {% if enrollment.status == "waitlisted" %}
+                <form class="inline" method="post" action="{% url 'enrollment_cancel_form' enrollment.pk %}">
+                  {% csrf_token %}
+                  <button class="secondary" type="submit">取消候补</button>
+                </form>
+              {% elif enrollment.status == "offered" %}
+                <form class="inline" method="post" action="{% url 'offer_accept_form' enrollment.pk %}">
+                  {% csrf_token %}
+                  <button type="submit">确认名额</button>
+                </form>
+                <form class="inline" method="post" action="{% url 'offer_decline_form' enrollment.pk %}">
+                  {% csrf_token %}
+                  <button class="secondary" type="submit">放弃名额</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5">当前没有候补记录。</td></tr>
         {% endfor %}
       </tbody>
     </table>
