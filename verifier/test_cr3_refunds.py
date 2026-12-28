@@ -15,6 +15,7 @@ from .support import (
     ledger_entries,
     make_course,
     make_member,
+    member_json,
     remove_slow_insert_trigger,
 )
 
