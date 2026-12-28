@@ -1,0 +1,13 @@
+diff --git a/enrollments/services.py b/enrollments/services.py
+index e00da2a..d9975e9 100644
+--- a/enrollments/services.py
++++ b/enrollments/services.py
+@@ -164,7 +164,7 @@ def _quote(course, raw_coupon_code, now):
+     if coupon.valid_until is not None and now >= coupon.valid_until:
+         raise DomainError("invalid_coupon", "优惠码不可用。", 400)
+     discount = min(
+-        (subtotal * coupon.percent_off + 50) // 100,
++        round(subtotal * coupon.percent_off / 100),
+         coupon.max_discount_cents,
+     )
+     return subtotal, discount, coupon, coupon.code

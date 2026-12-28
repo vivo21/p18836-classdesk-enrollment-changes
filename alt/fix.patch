@@ -1,0 +1,1228 @@
+diff --git a/enrollments/flow.py b/enrollments/flow.py
+new file mode 100644
+index 0000000..af91c92
+--- /dev/null
++++ b/enrollments/flow.py
+@@ -0,0 +1,394 @@
++from datetime import timedelta
++from decimal import Decimal, ROUND_HALF_UP
++
++from django.db import IntegrityError, connection, transaction
++from django.db.models.expressions import RawSQL
++from django.utils import timezone
++from django.utils.dateparse import parse_datetime
++
++from .models import Coupon, CouponUse, Course, Enrollment, LedgerEntry, Member
++
++
++ACTIVE = (
++    Enrollment.Status.CONFIRMED,
++    Enrollment.Status.WAITLISTED,
++    Enrollment.Status.OFFERED,
++)
++LOCK_SPACE = 910823
++
++
++class FlowError(Exception):
++    def __init__(self, code, message, status):
++        super().__init__(message)
++        self.code = code
++        self.message = message
++        self.status = status
++
++
++def parse_as_of(value):
++    if value is None or value == "":
++        return timezone.now()
++    if not isinstance(value, str):
++        raise FlowError("invalid_request", "请求格式不正确。", 400)
++    parsed = parse_datetime(value)
++    if parsed is None:
++        raise FlowError("invalid_request", "时间格式不正确。", 400)
++    if timezone.is_naive(parsed):
++        parsed = timezone.make_aware(parsed, timezone.get_current_timezone())
++    return parsed
++
++
++def _coupon_code(value):
++    if value is None:
++        return None
++    if not isinstance(value, str):
++        raise FlowError("invalid_request", "优惠码格式不正确。", 400)
++    code = value.strip().upper()
++    return code or None
++
++
++def course_cards():
++    return Course.objects.annotate(
++        confirmed_count=RawSQL(
++            "(SELECT COUNT(*) FROM enrollments_enrollment e "
++            "WHERE e.course_id = enrollments_course.id AND e.status = %s)",
++            ["confirmed"],
++        ),
++        offered_count=RawSQL(
++            "(SELECT COUNT(*) FROM enrollments_enrollment e "
++            "WHERE e.course_id = enrollments_course.id AND e.status = %s)",
++            ["offered"],
++        ),
++        waitlist_count=RawSQL(
++            "(SELECT COUNT(*) FROM enrollments_enrollment e "
++            "WHERE e.course_id = enrollments_course.id AND e.status = %s)",
++            ["waitlisted"],
++        ),
++    )
++
++
++def get_course(pk):
++    return course_cards().filter(pk=pk).first()
++
++
++def serialize_course(course):
++    confirmed = getattr(course, "confirmed_count", 0)
++    offered = getattr(course, "offered_count", 0)
++    waitlisted = getattr(course, "waitlist_count", 0)
++    remaining = max(course.capacity - confirmed - offered, 0)
++    return {
++        "id": course.pk,
++        "code": course.code,
++        "title": course.title,
++        "start_at": course.start_at.isoformat(),
++        "capacity": course.capacity,
++        "price_cents": course.price_cents,
++        "early_bird_price_cents": course.early_bird_price_cents,
++        "early_bird_until": course.early_bird_until.isoformat()
++        if course.early_bird_until
++        else None,
++        "confirmed_count": confirmed,
++        "offered_count": offered,
++        "waitlist_count": waitlisted,
++        "remaining": remaining,
++        "is_full": remaining == 0,
++    }
++
++
++def serialize_enrollment(enrollment):
++    return {
++        "id": enrollment.pk,
++        "member_id": enrollment.member_id,
++        "course_id": enrollment.course_id,
++        "status": enrollment.status,
++        "price_cents": enrollment.price_cents,
++        "subtotal_cents": enrollment.quote_subtotal
++        if enrollment.quote_subtotal is not None
++        else enrollment.price_cents,
++        "discount_cents": enrollment.quote_discount,
++        "coupon_code": enrollment.coupon_snapshot,
++        "created_at": enrollment.created_at.isoformat(),
++        "cancelled_at": enrollment.cancelled_at.isoformat()
++        if enrollment.cancelled_at
++        else None,
++        "offer_expires_at": enrollment.offer_deadline.isoformat()
++        if enrollment.offer_deadline
++        else None,
++        "waitlist_position": enrollment.waitlist_position,
++        "refund_cents": enrollment.refunded_cents,
++    }
++
++
++def serialize_ledger(entry):
++    return {
++        "id": entry.pk,
++        "enrollment_id": entry.enrollment_id,
++        "kind": entry.kind,
++        "amount_cents": entry.amount_cents,
++        "memo": entry.memo,
++        "created_at": entry.created_at.isoformat(),
++    }
++
++
++def _lock_course(course_id):
++    with connection.cursor() as cursor:
++        cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [LOCK_SPACE, int(course_id)])
++    course = Course.objects.filter(pk=course_id).first()
++    if course is None:
++        raise FlowError("course_not_found", "未找到该课程。", 404)
++    return course
++
++
++def _occupied(course):
++    return course.enrollments.filter(
++        status__in=(Enrollment.Status.CONFIRMED, Enrollment.Status.OFFERED)
++    ).count()
++
++
++def _quote(course, raw_coupon, now):
++    subtotal = course.price_cents
++    if (
++        course.early_bird_price_cents is not None
++        and course.early_bird_until is not None
++        and now < course.early_bird_until
++    ):
++        subtotal = course.early_bird_price_cents
++    code = _coupon_code(raw_coupon)
++    if code is None:
++        return subtotal, 0, None, None
++    coupon = Coupon.objects.filter(code=code).first()
++    if coupon is None or not coupon.active:
++        raise FlowError("invalid_coupon", "优惠码不可用。", 400)
++    if coupon.valid_from is not None and now < coupon.valid_from:
++        raise FlowError("invalid_coupon", "优惠码不可用。", 400)
++    if coupon.valid_until is not None and now >= coupon.valid_until:
++        raise FlowError("invalid_coupon", "优惠码不可用。", 400)
++    exact = (
++        Decimal(subtotal) * Decimal(coupon.percent_off) / Decimal(100)
++    ).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
++    discount = min(int(exact), coupon.max_discount_cents)
++    return subtotal, discount, coupon, coupon.code
++
++
++def _offer_next(course, now):
++    if course.enrollments.filter(status=Enrollment.Status.OFFERED).exists():
++        return None
++    if _occupied(course) >= course.capacity:
++        return None
++    candidate = (
++        course.enrollments.filter(status=Enrollment.Status.WAITLISTED)
++        .order_by("created_at", "id")
++        .first()
++    )
++    if candidate is None:
++        return None
++    candidate.status = Enrollment.Status.OFFERED
++    candidate.offer_deadline = now + timedelta(hours=24)
++    candidate.save(update_fields=["status", "offer_deadline"])
++    return candidate.pk
++
++
++def create_enrollment(member_id, course_id, raw_coupon=None, now=None):
++    now = now or timezone.now()
++    with transaction.atomic():
++        member = Member.objects.filter(pk=member_id).first()
++        if member is None:
++            raise FlowError("member_not_found", "未找到该学员。", 404)
++        course = _lock_course(course_id)
++        if now >= course.start_at:
++            raise FlowError("course_started", "课程已开始，无法报名。", 409)
++        if course.enrollments.filter(member=member, status__in=ACTIVE).exists():
++            raise FlowError("already_enrolled", "该学员已在本课程报名。", 409)
++        subtotal, discount, coupon, code = _quote(course, raw_coupon, now)
++        if coupon is not None and CouponUse.objects.filter(
++            coupon=coupon, member=member
++        ).exists():
++            raise FlowError("coupon_already_used", "该学员已占用这个优惠码。", 409)
++
++        has_waiting = course.enrollments.filter(status=Enrollment.Status.WAITLISTED).exists()
++        status = (
++            Enrollment.Status.CONFIRMED
++            if _occupied(course) < course.capacity and not has_waiting
++            else Enrollment.Status.WAITLISTED
++        )
++        try:
++            with transaction.atomic():
++                enrollment = Enrollment.objects.create(
++                    member=member,
++                    course=course,
++                    status=status,
++                    price_cents=subtotal - discount,
++                    quote_subtotal=subtotal,
++                    quote_discount=discount,
++                    coupon_snapshot=code,
++                )
++                if coupon is not None:
++                    CouponUse.objects.create(
++                        coupon=coupon, member=member, enrollment=enrollment
++                    )
++        except IntegrityError as exc:
++            if "uniq_coupon_member_use" in str(exc):
++                raise FlowError("coupon_already_used", "该学员已占用这个优惠码。", 409)
++            raise
++
++        charged = 0
++        if status == Enrollment.Status.CONFIRMED:
++            LedgerEntry.objects.create(
++                member=member,
++                enrollment=enrollment,
++                kind=LedgerEntry.Kind.CHARGE,
++                amount_cents=enrollment.price_cents,
++                memo="课程报名收费",
++            )
++            charged = enrollment.price_cents
++        return enrollment, charged
++
++
++def cancel_enrollment(enrollment_id, now=None):
++    now = now or timezone.now()
++    with transaction.atomic():
++        probe = Enrollment.objects.filter(pk=enrollment_id).only("course_id").first()
++        if probe is None:
++            raise FlowError("enrollment_not_found", "未找到该报名。", 404)
++        course = _lock_course(probe.course_id)
++        enrollment = Enrollment.objects.filter(pk=enrollment_id).first()
++        if enrollment is None:
++            raise FlowError("enrollment_not_found", "未找到该报名。", 404)
++        if enrollment.status == Enrollment.Status.CANCELLED:
++            return enrollment, enrollment.refunded_cents, None
++        if enrollment.status in (Enrollment.Status.DECLINED, Enrollment.Status.EXPIRED):
++            raise FlowError("not_cancellable", "该报名当前不可取消。", 409)
++
++        old_status = enrollment.status
++        refund = 0
++        if old_status == Enrollment.Status.CONFIRMED:
++            if now >= course.start_at:
++                raise FlowError("course_started", "课程已开始，无法取消。", 409)
++            lead = course.start_at - now
++            if lead >= timedelta(days=7):
++                percent = Decimal(100)
++            elif lead >= timedelta(hours=48):
++                percent = Decimal(80)
++            else:
++                percent = Decimal(50)
++            refund = int(
++                (Decimal(enrollment.price_cents) * percent / Decimal(100)).quantize(
++                    Decimal("1"), rounding=ROUND_HALF_UP
++                )
++            )
++            enrollment.refunded_cents = refund
++
++        enrollment.status = Enrollment.Status.CANCELLED
++        enrollment.cancelled_at = now
++        enrollment.offer_deadline = None
++        enrollment.save(
++            update_fields=[
++                "status",
++                "cancelled_at",
++                "offer_deadline",
++                "refunded_cents",
++            ]
++        )
++        CouponUse.objects.filter(enrollment=enrollment).delete()
++        if old_status == Enrollment.Status.CONFIRMED:
++            LedgerEntry.objects.create(
++                member=enrollment.member,
++                enrollment=enrollment,
++                kind=LedgerEntry.Kind.REFUND,
++                amount_cents=refund,
++                memo="取消报名退款",
++            )
++        promoted = None
++        if old_status in (Enrollment.Status.CONFIRMED, Enrollment.Status.OFFERED):
++            promoted = _offer_next(course, now)
++        return enrollment, refund, promoted
++
++
++def accept_offer(enrollment_id, now=None):
++    now = now or timezone.now()
++    with transaction.atomic():
++        probe = Enrollment.objects.filter(pk=enrollment_id).only("course_id").first()
++        if probe is None:
++            raise FlowError("enrollment_not_found", "未找到该报名。", 404)
++        course = _lock_course(probe.course_id)
++        enrollment = Enrollment.objects.filter(pk=enrollment_id).first()
++        if enrollment is None:
++            raise FlowError("enrollment_not_found", "未找到该报名。", 404)
++        if enrollment.status != Enrollment.Status.OFFERED:
++            raise FlowError("not_offered", "该报名当前不是待确认邀约。", 409)
++        if enrollment.offer_deadline is not None and now >= enrollment.offer_deadline:
++            raise FlowError("offer_expired", "候补邀约已过期。", 409)
++        if now >= course.start_at:
++            raise FlowError("course_started", "课程已开始，无法确认名额。", 409)
++        enrollment.status = Enrollment.Status.CONFIRMED
++        enrollment.offer_deadline = None
++        enrollment.save(update_fields=["status", "offer_deadline"])
++        LedgerEntry.objects.create(
++            member=enrollment.member,
++            enrollment=enrollment,
++            kind=LedgerEntry.Kind.CHARGE,
++            amount_cents=enrollment.price_cents,
++            memo="课程报名收费",
++        )
++        return enrollment, enrollment.price_cents
++
++
++def decline_offer(enrollment_id, now=None):
++    now = now or timezone.now()
++    with transaction.atomic():
++        probe = Enrollment.objects.filter(pk=enrollment_id).only("course_id").first()
++        if probe is None:
++            raise FlowError("enrollment_not_found", "未找到该报名。", 404)
++        course = _lock_course(probe.course_id)
++        enrollment = Enrollment.objects.filter(pk=enrollment_id).first()
++        if enrollment is None:
++            raise FlowError("enrollment_not_found", "未找到该报名。", 404)
++        if enrollment.status != Enrollment.Status.OFFERED:
++            raise FlowError("not_offered", "该报名当前不是待确认邀约。", 409)
++        enrollment.status = Enrollment.Status.DECLINED
++        enrollment.cancelled_at = now
++        enrollment.offer_deadline = None
++        enrollment.save(update_fields=["status", "cancelled_at", "offer_deadline"])
++        CouponUse.objects.filter(enrollment=enrollment).delete()
++        promoted = _offer_next(course, now)
++        return enrollment, promoted
++
++
++def sweep_expired_offers(as_of=None):
++    now = parse_as_of(as_of)
++    with transaction.atomic():
++        course_ids = list(
++            Enrollment.objects.filter(
++                status=Enrollment.Status.OFFERED,
++                offer_deadline__lte=now,
++            )
++            .values_list("course_id", flat=True)
++            .distinct()
++            .order_by("course_id")
++        )
++        expired_count = 0
++        promoted_ids = []
++        for course_id in course_ids:
++            course = _lock_course(course_id)
++            while True:
++                enrollment = (
++                    Enrollment.objects.filter(
++                        course=course,
++                        status=Enrollment.Status.OFFERED,
++                        offer_deadline__lte=now,
++                    )
++                    .order_by("offer_deadline", "id")
++                    .first()
++                )
++                if enrollment is None:
++                    break
++                enrollment.status = Enrollment.Status.EXPIRED
++                enrollment.cancelled_at = now
++                enrollment.offer_deadline = None
++                enrollment.save(update_fields=["status", "cancelled_at", "offer_deadline"])
++                CouponUse.objects.filter(enrollment=enrollment).delete()
++                expired_count += 1
++            promoted = _offer_next(course, now)
++            if promoted is not None:
++                promoted_ids.append(promoted)
++        return expired_count, promoted_ids
+diff --git a/enrollments/management/commands/seed_demo.py b/enrollments/management/commands/seed_demo.py
+index ce283d1..75a88a4 100644
+--- a/enrollments/management/commands/seed_demo.py
++++ b/enrollments/management/commands/seed_demo.py
+@@ -5,7 +5,7 @@ from django.db import transaction
+ from django.utils import timezone
+ from django.utils.dateparse import parse_datetime
+ 
+-from enrollments.models import Course, Enrollment, LedgerEntry, Member
++from enrollments.models import Coupon, Course, Enrollment, LedgerEntry, Member
+ 
+ 
+ MEMBERS = [
+@@ -80,6 +80,7 @@ class Command(BaseCommand):
+             Enrollment.objects.all().delete()
+             Course.objects.all().delete()
+             Member.objects.all().delete()
++            Coupon.objects.all().delete()
+         elif Member.objects.exists() or Course.objects.exists():
+             self.stdout.write("demo data already exists; pass --reset to rebuild")
+             return
+@@ -87,7 +88,7 @@ class Command(BaseCommand):
+         members = [Member.objects.create(name=name, email=email) for name, email in MEMBERS]
+         courses = {}
+         for code, title, offset, capacity, price in COURSES:
+-            courses[code] = Course.objects.create(
++            course = Course.objects.create(
+                 code=code,
+                 title=title,
+                 start_at=anchor + timedelta(days=offset),
+@@ -95,6 +96,31 @@ class Command(BaseCommand):
+                 price_cents=price,
+                 is_published=True,
+             )
++            courses[code] = course
++
++        courses["QM-102"].early_bird_price_cents = 23800
++        courses["QM-102"].early_bird_until = anchor + timedelta(days=7)
++        courses["QM-102"].save(update_fields=["early_bird_price_cents", "early_bird_until"])
++        courses["QM-106"].early_bird_price_cents = 19800
++        courses["QM-106"].early_bird_until = anchor + timedelta(days=10)
++        courses["QM-106"].save(update_fields=["early_bird_price_cents", "early_bird_until"])
++
++        Coupon.objects.create(
++            code="WELCOME15",
++            percent_off=15,
++            max_discount_cents=3000,
++            active=True,
++            valid_from=anchor - timedelta(days=1),
++            valid_until=anchor + timedelta(days=60),
++        )
++        Coupon.objects.create(
++            code="EARLY20",
++            percent_off=20,
++            max_discount_cents=5000,
++            active=True,
++            valid_from=anchor - timedelta(days=1),
++            valid_until=anchor + timedelta(days=45),
++        )
+ 
+         for code, member_index in SEATS:
+             course = courses[code]
+@@ -104,6 +130,8 @@ class Command(BaseCommand):
+                 course=course,
+                 status=Enrollment.Status.CONFIRMED,
+                 price_cents=course.price_cents,
++                quote_subtotal=course.price_cents,
++                quote_discount=0,
+             )
+             LedgerEntry.objects.create(
+                 member=member,
+diff --git a/enrollments/migrations/0002_course_early_bird_price_cents_and_more.py b/enrollments/migrations/0002_course_early_bird_price_cents_and_more.py
+new file mode 100644
+index 0000000..4f74b2a
+--- /dev/null
++++ b/enrollments/migrations/0002_course_early_bird_price_cents_and_more.py
+@@ -0,0 +1,92 @@
++# Generated by Django 5.1.15 on 2026-12-28 14:27
++
++import django.db.models.deletion
++from django.db import migrations, models
++
++
++def backfill_quote_subtotal(apps, schema_editor):
++    Enrollment = apps.get_model("enrollments", "Enrollment")
++    Enrollment.objects.filter(quote_subtotal__isnull=True).update(
++        quote_subtotal=models.F("price_cents")
++    )
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('enrollments', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.AddField(
++            model_name='course',
++            name='early_bird_price_cents',
++            field=models.PositiveIntegerField(blank=True, null=True),
++        ),
++        migrations.AddField(
++            model_name='course',
++            name='early_bird_until',
++            field=models.DateTimeField(blank=True, null=True),
++        ),
++        migrations.AddField(
++            model_name='enrollment',
++            name='coupon_snapshot',
++            field=models.CharField(blank=True, max_length=32, null=True),
++        ),
++        migrations.AddField(
++            model_name='enrollment',
++            name='offer_deadline',
++            field=models.DateTimeField(blank=True, null=True),
++        ),
++        migrations.AddField(
++            model_name='enrollment',
++            name='quote_discount',
++            field=models.PositiveIntegerField(default=0),
++        ),
++        migrations.AddField(
++            model_name='enrollment',
++            name='quote_subtotal',
++            field=models.PositiveIntegerField(blank=True, null=True),
++        ),
++        migrations.RunPython(backfill_quote_subtotal, migrations.RunPython.noop),
++        migrations.AddField(
++            model_name='enrollment',
++            name='refunded_cents',
++            field=models.PositiveIntegerField(default=0),
++        ),
++        migrations.AlterField(
++            model_name='enrollment',
++            name='status',
++            field=models.CharField(choices=[('confirmed', '已确认'), ('waitlisted', '候补中'), ('offered', '待确认'), ('cancelled', '已取消'), ('declined', '已放弃'), ('expired', '已过期')], default='confirmed', max_length=16),
++        ),
++        migrations.CreateModel(
++            name='Coupon',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('code', models.CharField(max_length=32, unique=True)),
++                ('percent_off', models.PositiveSmallIntegerField()),
++                ('max_discount_cents', models.PositiveIntegerField()),
++                ('active', models.BooleanField(default=True)),
++                ('valid_from', models.DateTimeField(blank=True, null=True)),
++                ('valid_until', models.DateTimeField(blank=True, null=True)),
++                ('created_at', models.DateTimeField(auto_now_add=True)),
++            ],
++            options={
++                'ordering': ['code', 'id'],
++                'constraints': [models.CheckConstraint(condition=models.Q(('percent_off__gte', 1), ('percent_off__lte', 90)), name='alt_coupon_percent_1_to_90'), models.CheckConstraint(condition=models.Q(('max_discount_cents__gte', 1)), name='alt_coupon_max_discount_gte_one')],
++            },
++        ),
++        migrations.CreateModel(
++            name='CouponUse',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('created_at', models.DateTimeField(auto_now_add=True)),
++                ('coupon', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='uses', to='enrollments.coupon')),
++                ('enrollment', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='coupon_use', to='enrollments.enrollment')),
++                ('member', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='coupon_uses', to='enrollments.member')),
++            ],
++            options={
++                'constraints': [models.UniqueConstraint(fields=('coupon', 'member'), name='uniq_coupon_member_use')],
++            },
++        ),
++    ]
+diff --git a/enrollments/models.py b/enrollments/models.py
+index 120cb4c..4a8215d 100644
+--- a/enrollments/models.py
++++ b/enrollments/models.py
+@@ -1,4 +1,5 @@
+ from django.db import models
++from django.db.models import Q
+ 
+ 
+ class Member(models.Model):
+@@ -19,6 +20,8 @@ class Course(models.Model):
+     start_at = models.DateTimeField(db_index=True)
+     capacity = models.PositiveSmallIntegerField()
+     price_cents = models.PositiveIntegerField()
++    early_bird_price_cents = models.PositiveIntegerField(null=True, blank=True)
++    early_bird_until = models.DateTimeField(null=True, blank=True)
+     is_published = models.BooleanField(default=True)
+     created_at = models.DateTimeField(auto_now_add=True)
+ 
+@@ -33,15 +36,55 @@ class Course(models.Model):
+         return self.title
+ 
+ 
++class Coupon(models.Model):
++    code = models.CharField(max_length=32, unique=True)
++    percent_off = models.PositiveSmallIntegerField()
++    max_discount_cents = models.PositiveIntegerField()
++    active = models.BooleanField(default=True)
++    valid_from = models.DateTimeField(null=True, blank=True)
++    valid_until = models.DateTimeField(null=True, blank=True)
++    created_at = models.DateTimeField(auto_now_add=True)
++
++    class Meta:
++        ordering = ["code", "id"]
++        constraints = [
++            models.CheckConstraint(
++                condition=Q(percent_off__gte=1) & Q(percent_off__lte=90),
++                name="alt_coupon_percent_1_to_90",
++            ),
++            models.CheckConstraint(
++                condition=Q(max_discount_cents__gte=1),
++                name="alt_coupon_max_discount_gte_one",
++            ),
++        ]
++
++    def save(self, *args, **kwargs):
++        if self.code:
++            self.code = self.code.strip().upper()
++        super().save(*args, **kwargs)
++
++    def __str__(self):
++        return self.code
++
++
+ class Enrollment(models.Model):
+     class Status(models.TextChoices):
+         CONFIRMED = "confirmed", "已确认"
++        WAITLISTED = "waitlisted", "候补中"
++        OFFERED = "offered", "待确认"
+         CANCELLED = "cancelled", "已取消"
++        DECLINED = "declined", "已放弃"
++        EXPIRED = "expired", "已过期"
+ 
+     member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="enrollments")
+     course = models.ForeignKey(Course, on_delete=models.PROTECT, related_name="enrollments")
+     status = models.CharField(max_length=16, choices=Status.choices, default=Status.CONFIRMED)
+     price_cents = models.PositiveIntegerField()
++    quote_subtotal = models.PositiveIntegerField(null=True, blank=True)
++    quote_discount = models.PositiveIntegerField(default=0)
++    coupon_snapshot = models.CharField(max_length=32, null=True, blank=True)
++    offer_deadline = models.DateTimeField(null=True, blank=True)
++    refunded_cents = models.PositiveIntegerField(default=0)
+     created_at = models.DateTimeField(auto_now_add=True)
+     cancelled_at = models.DateTimeField(null=True, blank=True)
+ 
+@@ -54,6 +97,37 @@ class Enrollment(models.Model):
+     def __str__(self):
+         return f"{self.member_id}:{self.course_id}:{self.status}"
+ 
++    @property
++    def waitlist_position(self):
++        if self.status != self.Status.WAITLISTED or not self.pk or not self.created_at:
++            return None
++        return self.__class__.objects.filter(
++            Q(created_at__lt=self.created_at)
++            | Q(created_at=self.created_at, id__lte=self.pk),
++            course_id=self.course_id,
++            status=self.Status.WAITLISTED,
++        ).count()
++
++
++class CouponUse(models.Model):
++    coupon = models.ForeignKey(Coupon, on_delete=models.PROTECT, related_name="uses")
++    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="coupon_uses")
++    enrollment = models.OneToOneField(
++        Enrollment, on_delete=models.CASCADE, related_name="coupon_use"
++    )
++    created_at = models.DateTimeField(auto_now_add=True)
++
++    class Meta:
++        constraints = [
++            models.UniqueConstraint(
++                fields=["coupon", "member"],
++                name="uniq_coupon_member_use",
++            ),
++        ]
++
++    def __str__(self):
++        return f"{self.member_id}:{self.coupon_id}"
++
+ 
+ class LedgerEntry(models.Model):
+     class Kind(models.TextChoices):
+diff --git a/enrollments/urls.py b/enrollments/urls.py
+index dc58535..2b9b57b 100644
+--- a/enrollments/urls.py
++++ b/enrollments/urls.py
+@@ -9,6 +9,16 @@ urlpatterns = [
+     path("courses/<int:pk>/enroll/", views.course_enroll_form, name="course_enroll_form"),
+     path("members/<int:pk>/", views.member_detail, name="member_detail"),
+     path("enrollments/<int:pk>/cancel/", views.enrollment_cancel_form, name="enrollment_cancel_form"),
++    path(
++        "enrollments/<int:pk>/offer/accept/",
++        views.offer_accept_form,
++        name="offer_accept_form",
++    ),
++    path(
++        "enrollments/<int:pk>/offer/decline/",
++        views.offer_decline_form,
++        name="offer_decline_form",
++    ),
+     path("api/courses/", views.api_course_list, name="api_course_list"),
+     path("api/courses/<int:pk>/", views.api_course_detail, name="api_course_detail"),
+     path("api/members/<int:pk>/", views.api_member_detail, name="api_member_detail"),
+@@ -18,4 +28,15 @@ urlpatterns = [
+         views.api_cancel_enrollment,
+         name="api_cancel_enrollment",
+     ),
++    path(
++        "api/enrollments/<int:pk>/offer/accept/",
++        views.api_accept_offer,
++        name="api_offer_accept",
++    ),
++    path(
++        "api/enrollments/<int:pk>/offer/decline/",
++        views.api_decline_offer,
++        name="api_offer_decline",
++    ),
++    path("api/ops/sweep/", views.api_sweep, name="api_sweep"),
+ ]
+diff --git a/enrollments/views.py b/enrollments/views.py
+index 9407929..305a16b 100644
+--- a/enrollments/views.py
++++ b/enrollments/views.py
+@@ -1,14 +1,14 @@
+ import json
+ 
+ from django.contrib import messages
+-from django.db import transaction
+-from django.http import JsonResponse
++from django.http import Http404, JsonResponse
+ from django.shortcuts import get_object_or_404, redirect, render
+ from django.utils import timezone
+ from django.views.decorators.csrf import csrf_exempt
+ from django.views.decorators.http import require_POST
+ 
+-from .models import Course, Enrollment, LedgerEntry, Member
++from . import flow
++from .models import Course, Enrollment, Member
+ 
+ 
+ def _money_text(cents):
+@@ -16,39 +16,6 @@ def _money_text(cents):
+     return f"¥{amount // 100}.{amount % 100:02d}"
+ 
+ 
+-def _course_counts(course):
+-    confirmed = course.enrollments.filter(status=Enrollment.Status.CONFIRMED).count()
+-    remaining = max(course.capacity - confirmed, 0)
+-    return {"confirmed_count": confirmed, "remaining": remaining, "is_full": remaining == 0}
+-
+-
+-def _serialize_course(course):
+-    counts = _course_counts(course)
+-    return {
+-        "id": course.id,
+-        "code": course.code,
+-        "title": course.title,
+-        "start_at": course.start_at.isoformat(),
+-        "capacity": course.capacity,
+-        "price_cents": course.price_cents,
+-        "confirmed_count": counts["confirmed_count"],
+-        "remaining": counts["remaining"],
+-        "is_full": counts["is_full"],
+-    }
+-
+-
+-def _serialize_enrollment(enrollment):
+-    return {
+-        "id": enrollment.id,
+-        "member_id": enrollment.member_id,
+-        "course_id": enrollment.course_id,
+-        "status": enrollment.status,
+-        "price_cents": enrollment.price_cents,
+-        "created_at": enrollment.created_at.isoformat(),
+-        "cancelled_at": enrollment.cancelled_at.isoformat() if enrollment.cancelled_at else None,
+-    }
+-
+-
+ def _error(code, status, message):
+     return JsonResponse({"error": code, "message": message}, status=status)
+ 
+@@ -57,56 +24,42 @@ def _bad_request(message="请求格式不正确。"):
+     return _error("invalid_request", 400, message)
+ 
+ 
+-def _integer(value):
++def _int_value(value):
+     if isinstance(value, bool) or not isinstance(value, int):
+         raise ValueError("expected integer")
+     return value
+ 
+ 
+-def _enroll(member_id, course_id):
+-    """Old v1 behavior: count confirmed seats, insert, then charge."""
+-    try:
+-        member_id = _integer(member_id)
+-        course_id = _integer(course_id)
+-    except (TypeError, ValueError):
+-        return None, _bad_request()
+-
+-    member = Member.objects.filter(pk=member_id).first()
+-    if member is None:
+-        return None, _error("member_not_found", 404, "未找到该学员。")
+-    course = Course.objects.filter(pk=course_id).first()
+-    if course is None:
+-        return None, _error("course_not_found", 404, "未找到该课程。")
+-    if timezone.now() >= course.start_at:
+-        return None, _error("course_started", 409, "课程已开始，无法报名。")
+-
+-    with transaction.atomic():
+-        confirmed = course.enrollments.filter(status=Enrollment.Status.CONFIRMED).count()
+-        if confirmed >= course.capacity:
+-            return None, _error("course_full", 409, "课程名额已满。")
+-        enrollment = Enrollment.objects.create(
+-            member=member,
+-            course=course,
+-            status=Enrollment.Status.CONFIRMED,
+-            price_cents=course.price_cents,
+-        )
+-        LedgerEntry.objects.create(
+-            member=member,
+-            enrollment=enrollment,
+-            kind=LedgerEntry.Kind.CHARGE,
+-            amount_cents=course.price_cents,
+-            memo="课程报名收费",
+-        )
+-    return {"enrollment": enrollment, "charged_cents": course.price_cents}, None
++def _body(request, allow_empty=False):
++    raw = request.body.decode("utf-8")
++    if not raw:
++        if allow_empty:
++            return {}
++        raise ValueError("empty body")
++    data = json.loads(raw)
++    if not isinstance(data, dict):
++        raise ValueError("expected object")
++    return data
++
++
++def _decorate(course):
++    course.remaining = max(course.capacity - course.confirmed_count - course.offered_count, 0)
++    course.is_full = course.remaining == 0
++    course.early_bird_active = bool(
++        course.early_bird_price_cents is not None
++        and course.early_bird_until is not None
++        and timezone.now() < course.early_bird_until
++    )
++    return course
+ 
+ 
+ def home(request):
+-    courses = list(Course.objects.filter(is_published=True).order_by("start_at", "id"))
+-    for course in courses:
+-        counts = _course_counts(course)
+-        course.confirmed_count = counts["confirmed_count"]
+-        course.remaining = counts["remaining"]
+-        course.is_full = counts["is_full"]
++    courses = [
++        _decorate(course)
++        for course in flow.course_cards()
++        .filter(is_published=True)
++        .order_by("start_at", "id")
++    ]
+     return render(
+         request,
+         "home.html",
+@@ -115,22 +68,28 @@ def home(request):
+ 
+ 
+ def course_detail(request, pk):
+-    course = get_object_or_404(Course, pk=pk)
+-    counts = _course_counts(course)
+-    course.confirmed_count = counts["confirmed_count"]
+-    course.remaining = counts["remaining"]
+-    course.is_full = counts["is_full"]
++    course = get_object_or_404(flow.course_cards(), pk=pk)
++    _decorate(course)
++    course.can_enroll = timezone.now() < course.start_at
+     confirmed = (
+         course.enrollments.filter(status=Enrollment.Status.CONFIRMED)
+         .select_related("member")
+         .order_by("created_at", "id")
+     )
++    queue = (
++        course.enrollments.filter(
++            status__in=(Enrollment.Status.WAITLISTED, Enrollment.Status.OFFERED)
++        )
++        .select_related("member")
++        .order_by("created_at", "id")
++    )
+     return render(
+         request,
+         "course_detail.html",
+         {
+             "course": course,
+             "confirmed": confirmed,
++            "queue": queue,
+             "members": Member.objects.order_by("name", "id"),
+         },
+     )
+@@ -154,42 +113,78 @@ def course_enroll_form(request, pk):
+         member_id = int(request.POST.get("member_id", ""))
+     except (TypeError, ValueError):
+         member_id = None
+-    result, error = _enroll(member_id, course.pk)
+-    if error is not None:
+-        messages.error(request, "报名未完成：请检查学员与名额。")
++    try:
++        enrollment, charged = flow.create_enrollment(
++            member_id, course.pk, request.POST.get("coupon_code", "")
++        )
++    except flow.FlowError as exc:
++        messages.error(request, f"报名未完成：{exc.message}")
+     else:
+-        messages.success(request, f"报名成功，已收取 {_money_text(result['charged_cents'])}。")
++        if enrollment.status == Enrollment.Status.CONFIRMED:
++            messages.success(request, f"报名成功，已收取 {_money_text(charged)}。")
++        else:
++            messages.success(request, "课程已满或已有候补，已加入候补队列。")
+     return redirect("course_detail", pk=course.pk)
+ 
+ 
+ @require_POST
+ def enrollment_cancel_form(request, pk):
+-    enrollment = get_object_or_404(Enrollment.objects.select_related("member", "course"), pk=pk)
+-    if enrollment.status == Enrollment.Status.CONFIRMED:
+-        enrollment.status = Enrollment.Status.CANCELLED
+-        enrollment.cancelled_at = timezone.now()
+-        enrollment.save(update_fields=["status", "cancelled_at"])
+-    messages.success(request, "报名已取消。")
+-    return redirect("member_detail", pk=enrollment.member_id)
++    probe = Enrollment.objects.filter(pk=pk).only("member_id").first()
++    if probe is None:
++        raise Http404("enrollment not found")
++    try:
++        flow.cancel_enrollment(pk)
++    except flow.FlowError as exc:
++        messages.error(request, f"取消未完成：{exc.message}")
++    else:
++        messages.success(request, "报名已取消，账单已同步。")
++    return redirect("member_detail", pk=probe.member_id)
++
++
++@require_POST
++def offer_accept_form(request, pk):
++    probe = Enrollment.objects.filter(pk=pk).only("course_id").first()
++    if probe is None:
++        raise Http404("enrollment not found")
++    try:
++        flow.accept_offer(pk)
++    except flow.FlowError as exc:
++        messages.error(request, f"确认未完成：{exc.message}")
++    else:
++        messages.success(request, "名额已确认。")
++    return redirect("course_detail", pk=probe.course_id)
++
++
++@require_POST
++def offer_decline_form(request, pk):
++    probe = Enrollment.objects.filter(pk=pk).only("course_id").first()
++    if probe is None:
++        raise Http404("enrollment not found")
++    try:
++        flow.decline_offer(pk)
++    except flow.FlowError as exc:
++        messages.error(request, f"操作未完成：{exc.message}")
++    else:
++        messages.success(request, "已放弃待确认名额，名额已传给下一位。")
++    return redirect("course_detail", pk=probe.course_id)
+ 
+ 
+ @csrf_exempt
+ @require_POST
+ def api_create_enrollment(request):
+     try:
+-        body = json.loads(request.body.decode("utf-8") or "{}")
+-    except (UnicodeDecodeError, json.JSONDecodeError):
++        body = _body(request)
++        member_id = _int_value(body.get("member_id"))
++        course_id = _int_value(body.get("course_id"))
++        coupon_code = body.get("coupon_code")
++    except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+         return _bad_request()
+-    if not isinstance(body, dict):
+-        return _bad_request()
+-    result, error = _enroll(body.get("member_id"), body.get("course_id"))
+-    if error is not None:
+-        return error
++    try:
++        enrollment, charged = flow.create_enrollment(member_id, course_id, coupon_code)
++    except flow.FlowError as exc:
++        return _error(exc.code, exc.status, exc.message)
+     return JsonResponse(
+-        {
+-            "enrollment": _serialize_enrollment(result["enrollment"]),
+-            "charged_cents": result["charged_cents"],
+-        },
++        {"enrollment": flow.serialize_enrollment(enrollment), "charged_cents": charged},
+         status=201,
+     )
+ 
+@@ -197,29 +192,77 @@ def api_create_enrollment(request):
+ @csrf_exempt
+ @require_POST
+ def api_cancel_enrollment(request, pk):
+-    enrollment = Enrollment.objects.filter(pk=pk).first()
+-    if enrollment is None:
+-        return _error("enrollment_not_found", 404, "未找到该报名。")
+-    if enrollment.status == Enrollment.Status.CONFIRMED:
+-        enrollment.status = Enrollment.Status.CANCELLED
+-        enrollment.cancelled_at = timezone.now()
+-        enrollment.save(update_fields=["status", "cancelled_at"])
++    try:
++        enrollment, refund, promoted = flow.cancel_enrollment(pk)
++    except flow.FlowError as exc:
++        return _error(exc.code, exc.status, exc.message)
+     return JsonResponse(
+-        {"enrollment": _serialize_enrollment(enrollment), "refund_cents": 0},
++        {
++            "enrollment": flow.serialize_enrollment(enrollment),
++            "refund_cents": refund,
++            "promoted_enrollment_id": promoted,
++        },
+         status=200,
+     )
+ 
+ 
++@csrf_exempt
++@require_POST
++def api_accept_offer(request, pk):
++    try:
++        enrollment, charged = flow.accept_offer(pk)
++    except flow.FlowError as exc:
++        return _error(exc.code, exc.status, exc.message)
++    return JsonResponse(
++        {"enrollment": flow.serialize_enrollment(enrollment), "charged_cents": charged},
++        status=200,
++    )
++
++
++@csrf_exempt
++@require_POST
++def api_decline_offer(request, pk):
++    try:
++        enrollment, promoted = flow.decline_offer(pk)
++    except flow.FlowError as exc:
++        return _error(exc.code, exc.status, exc.message)
++    return JsonResponse(
++        {
++            "enrollment": flow.serialize_enrollment(enrollment),
++            "promoted_enrollment_id": promoted,
++        },
++        status=200,
++    )
++
++
++@csrf_exempt
++@require_POST
++def api_sweep(request):
++    try:
++        body = _body(request, allow_empty=True)
++        as_of = body.get("as_of")
++        if as_of is not None and not isinstance(as_of, str):
++            raise ValueError("expected string")
++        expired_count, promoted_ids = flow.sweep_expired_offers(as_of)
++    except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
++        return _bad_request()
++    except flow.FlowError as exc:
++        return _error(exc.code, exc.status, exc.message)
++    return JsonResponse(
++        {"expired_count": expired_count, "promoted_ids": promoted_ids}, status=200
++    )
++
++
+ def api_course_list(request):
+-    courses = list(Course.objects.filter(is_published=True).order_by("start_at", "id"))
+-    return JsonResponse({"courses": [_serialize_course(course) for course in courses]})
++    courses = flow.course_cards().filter(is_published=True).order_by("start_at", "id")
++    return JsonResponse({"courses": [flow.serialize_course(course) for course in courses]})
+ 
+ 
+ def api_course_detail(request, pk):
+-    course = Course.objects.filter(pk=pk).first()
++    course = flow.get_course(pk)
+     if course is None:
+         return _error("course_not_found", 404, "未找到该课程。")
+-    return JsonResponse(_serialize_course(course))
++    return JsonResponse(flow.serialize_course(course))
+ 
+ 
+ def api_member_detail(request, pk):
+@@ -230,19 +273,11 @@ def api_member_detail(request, pk):
+     entries = member.ledger_entries.order_by("created_at", "id")
+     return JsonResponse(
+         {
+-            "id": member.id,
++            "id": member.pk,
+             "name": member.name,
+-            "enrollments": [_serialize_enrollment(item) for item in enrollments],
+-            "ledger": [
+-                {
+-                    "id": entry.id,
+-                    "enrollment_id": entry.enrollment_id,
+-                    "kind": entry.kind,
+-                    "amount_cents": entry.amount_cents,
+-                    "memo": entry.memo,
+-                    "created_at": entry.created_at.isoformat(),
+-                }
+-                for entry in entries
++            "enrollments": [
++                flow.serialize_enrollment(enrollment) for enrollment in enrollments
+             ],
++            "ledger": [flow.serialize_ledger(entry) for entry in entries],
+         }
+     )
+diff --git a/templates/course_detail.html b/templates/course_detail.html
+index e6f3466..64a35cb 100644
+--- a/templates/course_detail.html
++++ b/templates/course_detail.html
+@@ -4,15 +4,16 @@
+   <section class="panel">
+     <h2>{{ course.title }}</h2>
+     <p class="muted">开课时间：{{ course.start_at|date:"Y年n月j日 H:i" }}</p>
+-    <p>学费：<span class="price">¥{{ course.price_cents|money }}</span>　名额：{{ course.capacity }} 人　已确认：{{ course.confirmed_count }} 人</p>
++    <p>票价：<span class="price">¥{{ course.price_cents|money }}</span>{% if course.early_bird_active %}　早鸟价：<span class="price">¥{{ course.early_bird_price_cents|money }}</span>（早鸟截止：{{ course.early_bird_until|date:"Y年n月j日 H:i" }}）{% endif %}</p>
++    <p>名额：{{ course.capacity }} 人　已确认：{{ course.confirmed_count }} 人　候补：{{ course.waitlist_count }} 人　待确认：{{ course.offered_count }} 人</p>
+     {% if course.is_full %}
+       <p><span class="badge full">课程已满</span></p>
+     {% else %}
+       <p><span class="badge">剩余 {{ course.remaining }} 个名额</span></p>
+     {% endif %}
+     <h3>报名</h3>
+-    {% if course.is_full %}
+-      <p>当前名额已满，暂时无法报名。</p>
++    {% if not course.can_enroll %}
++      <p>课程已经开始，当前不再接受报名。</p>
+     {% else %}
+       <form method="post" action="{% url 'course_enroll_form' course.pk %}">
+         {% csrf_token %}
+@@ -22,7 +23,9 @@
+             <option value="{{ member.pk }}">{{ member.name }}</option>
+           {% endfor %}
+         </select>
+-        <p><button type="submit">立即报名</button></p>
++        <label for="coupon_code">优惠码</label>
++        <input type="text" name="coupon_code" id="coupon_code" autocomplete="off">
++        <p><button type="submit">{% if course.is_full or course.waitlist_count %}加入候补{% else %}立即报名{% endif %}</button></p>
+       </form>
+     {% endif %}
+   </section>
+@@ -50,4 +53,39 @@
+       </tbody>
+     </table>
+   </section>
++  <section class="panel">
++    <h3>候补队列</h3>
++    <table>
++      <thead><tr><th>名次</th><th>学员</th><th>状态</th><th>报名时间</th><th>操作</th></tr></thead>
++      <tbody>
++        {% for enrollment in queue %}
++          <tr>
++            <td>{% if enrollment.status == "waitlisted" %}{{ enrollment.waitlist_position }}{% else %}—{% endif %}</td>
++            <td><a href="{% url 'member_detail' enrollment.member.pk %}">{{ enrollment.member.name }}</a></td>
++            <td>{{ enrollment.get_status_display }}</td>
++            <td>{{ enrollment.created_at|date:"Y年n月j日 H:i" }}</td>
++            <td>
++              {% if enrollment.status == "waitlisted" %}
++                <form class="inline" method="post" action="{% url 'enrollment_cancel_form' enrollment.pk %}">
++                  {% csrf_token %}
++                  <button class="secondary" type="submit">取消候补</button>
++                </form>
++              {% elif enrollment.status == "offered" %}
++                <form class="inline" method="post" action="{% url 'offer_accept_form' enrollment.pk %}">
++                  {% csrf_token %}
++                  <button type="submit">确认名额</button>
++                </form>
++                <form class="inline" method="post" action="{% url 'offer_decline_form' enrollment.pk %}">
++                  {% csrf_token %}
++                  <button class="secondary" type="submit">放弃名额</button>
++                </form>
++              {% endif %}
++            </td>
++          </tr>
++        {% empty %}
++          <tr><td colspan="5">当前没有候补记录。</td></tr>
++        {% endfor %}
++      </tbody>
++    </table>
++  </section>
+ {% endblock %}
+diff --git a/templates/home.html b/templates/home.html
+index c03c579..f270a6e 100644
+--- a/templates/home.html
++++ b/templates/home.html
+@@ -26,7 +26,7 @@
+               {% else %}
+                 <span class="badge">剩余 {{ course.remaining }} 个名额</span>
+               {% endif %}
+-              <div class="muted">已确认 {{ course.confirmed_count }} 人</div>
++              <div class="muted">已确认 {{ course.confirmed_count }} 人　候补 {{ course.waitlist_count }} 人　待确认 {{ course.offered_count }} 人</div>
+             </td>
+             <td><a href="{% url 'course_detail' course.pk %}">查看详情</a></td>
+           </tr>
+diff --git a/templates/member_detail.html b/templates/member_detail.html
+index 5798331..0bfc5e8 100644
+--- a/templates/member_detail.html
++++ b/templates/member_detail.html
+@@ -21,6 +21,20 @@
+                   {% csrf_token %}
+                   <button class="danger" type="submit">取消报名</button>
+                 </form>
++              {% elif enrollment.status == "waitlisted" %}
++                <form class="inline" method="post" action="{% url 'enrollment_cancel_form' enrollment.pk %}">
++                  {% csrf_token %}
++                  <button class="secondary" type="submit">取消候补</button>
++                </form>
++              {% elif enrollment.status == "offered" %}
++                <form class="inline" method="post" action="{% url 'offer_accept_form' enrollment.pk %}">
++                  {% csrf_token %}
++                  <button type="submit">确认名额</button>
++                </form>
++                <form class="inline" method="post" action="{% url 'offer_decline_form' enrollment.pk %}">
++                  {% csrf_token %}
++                  <button class="secondary" type="submit">放弃名额</button>
++                </form>
+               {% else %}—{% endif %}
+             </td>
+           </tr>
