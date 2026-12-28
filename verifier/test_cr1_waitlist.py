@@ -29,7 +29,12 @@ from .support import (
 class WaitlistTests(TestCase):
     def setUp(self):
         self.client = Client()
-        self.course = make_course(title="候补测试课", capacity=2, price_cents=10000)
+        self.course = make_course(
+            title="候补测试课",
+            capacity=2,
+            price_cents=10000,
+            start_at=timezone.now() + timedelta(days=8),
+        )
         self.members = [make_member(f"学员{index}") for index in range(1, 7)]
 
     def _enroll(self, member, course=None):
