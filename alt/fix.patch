@@ -471,7 +471,7 @@ index ce283d1..75a88a4 100644
                  member=member,
 diff --git a/enrollments/migrations/0002_course_early_bird_price_cents_and_more.py b/enrollments/migrations/0002_course_early_bird_price_cents_and_more.py
 new file mode 100644
-index 0000000..4f74b2a
+index 0000000..781824a
 --- /dev/null
 +++ b/enrollments/migrations/0002_course_early_bird_price_cents_and_more.py
 @@ -0,0 +1,92 @@
