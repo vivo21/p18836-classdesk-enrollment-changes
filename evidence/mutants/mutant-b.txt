@@ -1,0 +1,44 @@
+Creating test database for alias 'default'...
+Found 64 test(s).
+System check identified no issues (0 silenced).
+..............................F...F......................seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+.seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+.....
+======================================================================
+FAIL: test_cr2_coupon_valid_window_exact_boundaries (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\verifier\test_cr2_pricing.py", line 209, in test_cr2_coupon_valid_window_exact_boundaries
+    self.assertEqual(expired.status_code, 400)
+AssertionError: 201 != 400
+
+======================================================================
+FAIL: test_cr2_early_bird_cutoff_exact_is_regular_price (verifier.test_cr2_pricing.PricingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\verifier\test_cr2_pricing.py", line 97, in test_cr2_early_bird_cutoff_exact_is_regular_price
+    self.assertEqual(item["subtotal_cents"], 10000)
+AssertionError: 8000 != 10000
+
+======================================================================
+FAIL: test_cr3_exact_seven_days_48_hours_and_one_second_less (verifier.test_cr3_refunds.RefundTests) (delta=datetime.timedelta(days=7))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\verifier\test_cr3_refunds.py", line 124, in test_cr3_exact_seven_days_48_hours_and_one_second_less
+    self.assertEqual(response.json()["refund_cents"], expected)
+AssertionError: 8000 != 10000
+
+======================================================================
+FAIL: test_cr3_exact_seven_days_48_hours_and_one_second_less (verifier.test_cr3_refunds.RefundTests) (delta=datetime.timedelta(days=2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\verifier\test_cr3_refunds.py", line 124, in test_cr3_exact_seven_days_48_hours_and_one_second_less
+    self.assertEqual(response.json()["refund_cents"], expected)
+AssertionError: 5000 != 8000
+
+----------------------------------------------------------------------
+Ran 64 tests in 8.697s
+
+FAILED (failures=4)
+Destroying test database for alias 'default'...

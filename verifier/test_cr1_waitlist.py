@@ -375,7 +375,7 @@ class WaitlistTests(TestCase):
 
     def test_cr1_offered_seat_blocks_new_enrollment_after_queue_empties(self):
         course = make_course(
-            title="单个邀约占位课",
+            title="单个邀约保留名额课",
             capacity=1,
             price_cents=10000,
             start_at=timezone.now() + timedelta(days=8),

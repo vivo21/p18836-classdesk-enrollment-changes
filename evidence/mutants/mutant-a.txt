@@ -1,0 +1,20 @@
+Creating test database for alias 'default'...
+Found 64 test(s).
+System check identified no issues (0 silenced).
+..............F...........................................seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+.seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+.....
+======================================================================
+FAIL: test_cr1_offer_accept_exactly_at_expiry_is_offer_expired (verifier.test_cr1_waitlist.WaitlistTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\verifier\test_cr1_waitlist.py", line 228, in test_cr1_offer_accept_exactly_at_expiry_is_offer_expired
+    self.assertEqual(response.status_code, 409)
+AssertionError: 200 != 409
+
+----------------------------------------------------------------------
+Ran 64 tests in 9.328s
+
+FAILED (failures=1)
+Destroying test database for alias 'default'...
