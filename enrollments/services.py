@@ -136,9 +136,7 @@ def _lock_course(course_id):
 
 
 def _occupied(course):
-    return course.enrollments.filter(
-        status__in=(Enrollment.Status.CONFIRMED, Enrollment.Status.OFFERED)
-    ).count()
+    return course.enrollments.filter(status=Enrollment.Status.CONFIRMED).count()
 
 
 def _quote(course, raw_coupon_code, now):
