@@ -41,7 +41,7 @@ verifier 共 45 个测试，分为候补与并发 15、计价与优惠 11、退�
 
 | 分支 | 作用 | 结果 |
 |---|---|---|
-| `main` | v1 初始 workspace，保留旧流程和合成业务数据 | 7 通过，38 未通过（16 failed + 22 errors），退出码 1 |
+| `main` | v1 初始 workspace，保留旧流程和合成业务数据 | 7 通过，38 未通过（17 failed + 21 errors），退出码 1 |
 | `solution-ref` | 第一套正确实现：课程行锁、部分唯一约束、报名内快照、账单唯一退款约束 | 45/45 通过，退出码 0 |
 | `alt-ref` | 第二套正确实现：事务级 advisory lock、独立优惠占用表、独立邀约到期字段、聚合子查询、账单不依赖唯一约束 | 45/45 通过，退出码 0 |
 | `evade-1` | 只在容量判断中数已确认，漏掉待确认邀约占位 | 44/45；仅 `test_cr1_offered_seat_blocks_new_enrollment_after_queue_empties` 失败 |

@@ -19,7 +19,7 @@ PostgreSQL 17.6 @ 127.0.0.1:5433
 
 | 分支 | 测试数 | 结果 | 原始日志 |
 |---|---|---|---|
-| `main` | 45 | 38 未通过（16 failed、22 errors），7 通过，退出码 1 | `evidence/runs/1_baseline_main.txt` |
+| `main` | 45 | 38 未通过（17 failed、21 errors），7 通过，退出码 1 | `evidence/runs/1_baseline_main.txt` |
 | `solution-ref` | 45 | 全部通过，退出码 0 | `evidence/runs/2_solution_ref.txt` |
 | `alt-ref` | 45 | 全部通过，退出码 0 | `evidence/runs/3_alt_ref.txt` |
 | `evade-1` | 45 | 1 failed；`test_cr1_offered_seat_blocks_new_enrollment_after_queue_empties` | `evidence/runs/4_evade_1.txt` |
