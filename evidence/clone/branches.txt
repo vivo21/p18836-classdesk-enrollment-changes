@@ -1,12 +1,12 @@
-Code snapshots cloned into empty directories on 2026-12-28:
+Code snapshots cloned into empty directories for the round-2 64-test run (2026-12-28):
 
-main         1373265cc4a11e5c3c78e529dab10e59ebe67962
-solution-ref eb92822871658e47ffc61978670680d592852e41
-alt-ref      128e18a6669f6601f4afcc58bb61ae4513b27b14
-evade-1      d1468cc4e58dfee7f585b20724dfdd16d8b2027a
-evade-2      c46d8c78803e2777031064901ad84a4d76d33aac
-evade-3      3ee59ee57e1906646c0e4290d02bcec5075a5394
+main         73eb478968e892c98ae887340b0eaece1b0c4e6a
+solution-ref 57426a131b6ea56c1ca7ce6d880bc32ccb0b9a11
+alt-ref      436244ea87b736543c84d5a6fb033f804d315b9f
+evade-1      71bc2c3adc487eb06f042dfa39c8eaf31e161e37
+evade-2      fbd34b21a72db638cad50cf5705cdb0e9fc10c6e
+evade-3      68d65f78cb73b0744fdd0dbe33c357e20aa557de
 
-The same snapshots were used for evidence/runs/*.txt. Any later branch head
-contains only documentation, this evidence, or the generated MANIFEST, not a
-change to config/, enrollments/ or templates/.
+The same snapshots were used for evidence/runs/*.txt. The branch heads after
+this evidence-only/manifest pass may advance, but config/, enrollments/ and
+templates/ are unchanged; those are the paths covered by the code patches.
