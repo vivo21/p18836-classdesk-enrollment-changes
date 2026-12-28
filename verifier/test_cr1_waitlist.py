@@ -210,6 +210,29 @@ class WaitlistTests(TestCase):
         self.assertEqual(enrollment.status, "expired")
         self.assertEqual(ledger_entries(enrollment).count(), 0)
 
+    def test_cr1_offered_seat_blocks_new_enrollment_after_queue_empties(self):
+        course = make_course(
+            title="单个邀约占位课",
+            capacity=1,
+            price_cents=10000,
+            start_at=timezone.now() + timedelta(days=8),
+        )
+        first_id = self._enroll(self.members[0], course).json()["enrollment"]["id"]
+        waiting_id = self._enroll(self.members[1], course).json()["enrollment"]["id"]
+        self.client.post(f"/api/enrollments/{first_id}/cancel/")
+        self.assertEqual(Enrollment.objects.get(pk=waiting_id).status, "offered")
+
+        newcomer = self._enroll(self.members[2], course)
+        self.assertEqual(newcomer.status_code, 201)
+        self.assertEqual(newcomer.json()["enrollment"]["status"], "waitlisted")
+        self.assertEqual(newcomer.json()["charged_cents"], 0)
+        _, course_body = course_json(self.client, course)
+        self.assertEqual(course_body["confirmed_count"], 0)
+        self.assertEqual(course_body["offered_count"], 1)
+        self.assertEqual(course_body["waitlist_count"], 1)
+        self.assertEqual(course_body["remaining"], 0)
+        self.assertTrue(course_body["is_full"])
+
     def test_cr1_cancel_offered_promotes_next_and_refunds_zero(self):
         first_id = self._enroll(self.members[0]).json()["enrollment"]["id"]
         self._enroll(self.members[1])
