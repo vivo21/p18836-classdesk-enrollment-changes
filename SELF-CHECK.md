@@ -1,6 +1,6 @@
-# 仓库内自查摘要（第 2 轮修复）
+# 仓库内自查摘要（第 3 轮修复）
 
-> 完整八道闸门、最终 commit、匿名可访问与冻结状态由工作台交接的 `selfcheck.md` 记录。本文件是仓库内的技术证据摘要，状态为冻结待第 2 轮独立审查，未向平台提交 solution。
+> 完整八道闸门、最终 commit、匿名可访问与冻结状态由工作台交接的 `selfcheck.md` 记录。本文件是仓库内的技术证据摘要，状态为冻结待第 3 轮独立审查，未向平台提交 solution。
 
 ## 1. 任务与环境
 
@@ -68,4 +68,13 @@
 
 ## 8. §4.6 与 §4.8
 
-公开分支/独立 workspace 仓库推送、匿名 `git ls-remote`、链接门禁、主分支冻结合规、交付金额与 96 小时分享提醒由工作台交接 `selfcheck.md` 记录；当前仓库状态为冻结待第 2 轮独立审查，不包含向平台提交的 solution。
+公开分支/独立 workspace 仓库推送、匿名 `git ls-remote`、链接门禁、主分支冻结合规、交付金额与 96 小时分享提醒由工作台交接 `selfcheck.md` 记录；当前仓库状态为冻结待第 3 轮独立审查，不包含向平台提交的 solution。
+
+## 9. 第 3 轮契约与证据修复
+
+- 第 2 轮审查指出 3 项：CR-02 未写明早鸟价/截止时间配对规则而 verifier 强制配对；非字符串 `coupon_code` 的 `invalid_request` 错误码未在 API 文档定义；截图抓取脚本未入交付仓库、无一键复跑命令。
+- CR-02（交付包与独立 workspace 仓库同步）明文补充「早鸟价与早鸟截止时间必须同时设置；只设置其一为非法配置，写入必须被拒绝；都为空表示无早鸟活动」；verifier 与两套参考解未改。
+- `docs/API.md`（两仓库同步）补充非字符串 `coupon_code` 返回 400 `invalid_request`，错误表同步更新；verifier 未改。
+- 新增 `scripts/capture_evidence.py` 与 `requirements-evidence.txt`（`playwright==1.66.1`），自动创建/迁移独立演示库、确定性 seed、启动 Django、用 Playwright + Edge 抓 7 张图并执行 DOM/几何/数据库断言；README 与 EVIDENCE 写明一条命令复跑方式；断言失败非零退出，不读写平台凭证。
+- 已在 `solution-ref` 实际执行脚本成功，重出 7 张截图并更新 `manifest.json`/`assertions.json`；05、07 因动作当次真实运行时间不同而哈希更新，其余不变。
+- 64 例 verifier、应用代码与迁移未变；最终 HEAD 重跑结果与上一轮一致：`solution-ref`/`alt-ref` 各 64/64，`main` `FAILED (failures=23, errors=38)`，`evade-1/2/3` 各 1 失败。
