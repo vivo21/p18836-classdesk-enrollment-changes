@@ -12,7 +12,7 @@
 | 规避样本 | `evade-1`、`evade-2`、`evade-3` | 每个只在参考解上注入一条规则缺陷 | 验证 verifier 的区分度 |
 
 **不要把 `p18836-classdesk-enrollment-changes` 仓库交给解题模型。**
-该仓库的 `candidate` / `main` 及参考分支包含 `solution/implement.patch`、`alt/fix.patch`、`evidence/evasion/`、`evidence/mutants/`、本文件、`EVIDENCE.md`、`SELF-CHECK.md`、`trajectory.md` 与带答案导航的 `README.md`。初始 workspace 只存在于独立仓库 `p18836-classdesk-workspace`；两仓库没有任何共享 ref、父提交或对象来源。
+该仓库的 `candidate` / `main` 及参考分支包含 `solution/implement.patch`、`alt/fix.patch`、`evidence/evasion/`、`evidence/mutants/`、本文件、`EVIDENCE.md`、`SELF-CHECK.md`、`trajectory.md` 与带答案导航的 `README.md`。初始 workspace 只存在于独立仓库 `p18836-classdesk-workspace`，该仓库只有 `workspace` 单提交；两个仓库没有共享 ref 或父提交。
 
 ## 2. 干净初始 workspace
 
