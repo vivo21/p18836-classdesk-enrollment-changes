@@ -164,7 +164,7 @@ def _quote(course, raw_coupon_code, now):
     if coupon.valid_until is not None and now >= coupon.valid_until:
         raise DomainError("invalid_coupon", "优惠码不可用。", 400)
     discount = min(
-        (subtotal * coupon.percent_off + 50) // 100,
+        round(subtotal * coupon.percent_off / 100),
         coupon.max_discount_cents,
     )
     return subtotal, discount, coupon, coupon.code
