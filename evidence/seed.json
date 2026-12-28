@@ -5,7 +5,7 @@
     "courses": 6,
     "enrollments": 18,
     "ledger_entries": 18,
-    "coupons": 2
+    "coupons": 0
   },
   "members": [
     {
@@ -56,9 +56,7 @@
       "title": "手冲咖啡入门",
       "start_at": "2027-01-07T14:00:00+00:00",
       "capacity": 6,
-      "price_cents": 16800,
-      "early_bird_price_cents": null,
-      "early_bird_until": null
+      "price_cents": 16800
     },
     {
       "id": 2,
@@ -66,9 +64,7 @@
       "title": "陶艺拉坯两周班",
       "start_at": "2027-01-17T14:00:00+00:00",
       "capacity": 8,
-      "price_cents": 26800,
-      "early_bird_price_cents": 23800,
-      "early_bird_until": "2027-01-04T14:00:00+00:00"
+      "price_cents": 26800
     },
     {
       "id": 3,
@@ -76,9 +72,7 @@
       "title": "基础摄影构图",
       "start_at": "2027-01-02T14:00:00+00:00",
       "capacity": 4,
-      "price_cents": 19800,
-      "early_bird_price_cents": null,
-      "early_bird_until": null
+      "price_cents": 19800
     },
     {
       "id": 4,
@@ -86,9 +80,7 @@
       "title": "手工皮具小包",
       "start_at": "2027-01-11T14:00:00+00:00",
       "capacity": 5,
-      "price_cents": 32800,
-      "early_bird_price_cents": null,
-      "early_bird_until": null
+      "price_cents": 32800
     },
     {
       "id": 5,
@@ -96,9 +88,7 @@
       "title": "花艺季节桌花",
       "start_at": "2026-12-30T14:00:00+00:00",
       "capacity": 3,
-      "price_cents": 15800,
-      "early_bird_price_cents": null,
-      "early_bird_until": null
+      "price_cents": 15800
     },
     {
       "id": 6,
@@ -106,29 +96,10 @@
       "title": "水彩风景周末班",
       "start_at": "2027-01-27T14:00:00+00:00",
       "capacity": 10,
-      "price_cents": 22800,
-      "early_bird_price_cents": 19800,
-      "early_bird_until": "2027-01-07T14:00:00+00:00"
+      "price_cents": 22800
     }
   ],
-  "coupons": [
-    {
-      "code": "WELCOME15",
-      "percent_off": 15,
-      "max_discount_cents": 3000,
-      "active": true,
-      "valid_from": "2026-12-27T14:00:00+00:00",
-      "valid_until": "2027-02-26T14:00:00+00:00"
-    },
-    {
-      "code": "EARLY20",
-      "percent_off": 20,
-      "max_discount_cents": 5000,
-      "active": true,
-      "valid_from": "2026-12-27T14:00:00+00:00",
-      "valid_until": "2027-02-11T14:00:00+00:00"
-    }
-  ],
+  "coupons": [],
   "enrollment_status_counts": {
     "confirmed": 18
   },

@@ -1,0 +1,13 @@
+diff --git a/enrollments/services.py b/enrollments/services.py
+index e00da2a..3c8b31e 100644
+--- a/enrollments/services.py
++++ b/enrollments/services.py
+@@ -313,8 +313,6 @@ def accept_offer(enrollment_id, now=None):
+             raise DomainError("enrollment_not_found", "未找到该报名。", 404)
+         if enrollment.status != Enrollment.Status.OFFERED:
+             raise DomainError("not_offered", "该报名当前不是待确认邀约。", 409)
+-        if enrollment.offer_expires_at is not None and now >= enrollment.offer_expires_at:
+-            raise DomainError("offer_expired", "候补邀约已过期。", 409)
+         if now >= course.start_at:
+             raise DomainError("course_started", "课程已开始，无法确认名额。", 409)
+ 

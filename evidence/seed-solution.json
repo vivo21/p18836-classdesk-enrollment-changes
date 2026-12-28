@@ -1,0 +1,138 @@
+{
+  "source": "enrollments/management/commands/seed_demo.py --reset --anchor 2026-12-28T22:00:00+08:00",
+  "counts": {
+    "members": 8,
+    "courses": 6,
+    "enrollments": 18,
+    "ledger_entries": 18,
+    "coupons": 2
+  },
+  "members": [
+    {
+      "id": 1,
+      "name": "林澈",
+      "email": "m01@example.test"
+    },
+    {
+      "id": 2,
+      "name": "沈予安",
+      "email": "m02@example.test"
+    },
+    {
+      "id": 3,
+      "name": "周知夏",
+      "email": "m03@example.test"
+    },
+    {
+      "id": 4,
+      "name": "许望舒",
+      "email": "m04@example.test"
+    },
+    {
+      "id": 5,
+      "name": "陆星遥",
+      "email": "m05@example.test"
+    },
+    {
+      "id": 6,
+      "name": "温以宁",
+      "email": "m06@example.test"
+    },
+    {
+      "id": 7,
+      "name": "顾清和",
+      "email": "m07@example.test"
+    },
+    {
+      "id": 8,
+      "name": "宋南乔",
+      "email": "m08@example.test"
+    }
+  ],
+  "courses": [
+    {
+      "id": 1,
+      "code": "QM-101",
+      "title": "手冲咖啡入门",
+      "start_at": "2027-01-07T14:00:00+00:00",
+      "capacity": 6,
+      "price_cents": 16800,
+      "early_bird_price_cents": null,
+      "early_bird_until": null
+    },
+    {
+      "id": 2,
+      "code": "QM-102",
+      "title": "陶艺拉坯两周班",
+      "start_at": "2027-01-17T14:00:00+00:00",
+      "capacity": 8,
+      "price_cents": 26800,
+      "early_bird_price_cents": 23800,
+      "early_bird_until": "2027-01-04T14:00:00+00:00"
+    },
+    {
+      "id": 3,
+      "code": "QM-103",
+      "title": "基础摄影构图",
+      "start_at": "2027-01-02T14:00:00+00:00",
+      "capacity": 4,
+      "price_cents": 19800,
+      "early_bird_price_cents": null,
+      "early_bird_until": null
+    },
+    {
+      "id": 4,
+      "code": "QM-104",
+      "title": "手工皮具小包",
+      "start_at": "2027-01-11T14:00:00+00:00",
+      "capacity": 5,
+      "price_cents": 32800,
+      "early_bird_price_cents": null,
+      "early_bird_until": null
+    },
+    {
+      "id": 5,
+      "code": "QM-105",
+      "title": "花艺季节桌花",
+      "start_at": "2026-12-30T14:00:00+00:00",
+      "capacity": 3,
+      "price_cents": 15800,
+      "early_bird_price_cents": null,
+      "early_bird_until": null
+    },
+    {
+      "id": 6,
+      "code": "QM-106",
+      "title": "水彩风景周末班",
+      "start_at": "2027-01-27T14:00:00+00:00",
+      "capacity": 10,
+      "price_cents": 22800,
+      "early_bird_price_cents": 19800,
+      "early_bird_until": "2027-01-07T14:00:00+00:00"
+    }
+  ],
+  "coupons": [
+    {
+      "code": "WELCOME15",
+      "percent_off": 15,
+      "max_discount_cents": 3000,
+      "active": true,
+      "valid_from": "2026-12-27T14:00:00+00:00",
+      "valid_until": "2027-02-26T14:00:00+00:00"
+    },
+    {
+      "code": "EARLY20",
+      "percent_off": 20,
+      "max_discount_cents": 5000,
+      "active": true,
+      "valid_from": "2026-12-27T14:00:00+00:00",
+      "valid_until": "2027-02-11T14:00:00+00:00"
+    }
+  ],
+  "enrollment_status_counts": {
+    "confirmed": 18
+  },
+  "ledger_kind_counts": {
+    "charge": 18
+  }
+}
