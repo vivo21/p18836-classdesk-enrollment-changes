@@ -1,20 +1,33 @@
-Patch application and tree equivalence, recorded after LF normalization and before evidence-only commits.
+Patch boundary and code-tree evidence, round 2.
 
-Base clone: main branch, commit 1373265cc4a11e5c3c78e529dab10e59ebe67962
+Base clone: main commit 73eb478968e892c98ae887340b0eaece1b0c4e6a.
 
 solution/implement.patch:
   git apply --check solution/implement.patch -> exit 0
   git apply solution/implement.patch -> exit 0
-  staged tree after apply: 9229e2cba0f02bed24a46c87625a27edc436c6fd
-  solution-ref tree:        9229e2cba0f02bed24a46c87625a27edc436c6fd
-  equal: true (all tracked files, including docs, verifier and patch assets)
+  staged patched clone code subtrees:
+    config    02dd54c05a4f9ad7f3e1c7c5a2a41cc41cf3be73
+    enrollments 06c29fdceebfadea6344a9239fbce300638f9313
+    templates ce43b8cb99f630d6706df0c641fc6660851c4506
+  solution-ref code subtrees: identical for config/enrollments/templates.
 
 alt/fix.patch:
   git apply --check alt/fix.patch -> exit 0
   git apply alt/fix.patch -> exit 0
-  staged tree after apply: 09899eac9f00da9784dcd315636960bb82f5da8d
-  alt-ref tree:             09899eac9f00da9784dcd315636960bb82f5da8d
-  equal: true (all tracked files, including docs, verifier and patch assets)
+  staged patched clone code subtrees:
+    config    02dd54c05a4f9ad7f3e1c7c5a2a41cc41cf3be73
+    enrollments e9c65ce83f084da658d4c71f882f750f1c5acbee
+    templates ce43b8cb99f630d6706df0c641fc6660851c4506
+  alt-ref code subtrees: identical for config/enrollments/templates.
 
-The empty-directory clone test results for the six branches and for the two
-patch-applied clones are in this directory as raw UTF-8 output.
+The patches are code-only and do not include MANIFEST.sha256. MANIFEST.sha256
+is generated per branch from that branch's controlled file set; the patched
+main tree therefore keeps main's manifest, while solution-ref/alt-ref carry
+their own manifests. The full tree is not claimed to be byte-identical; the
+application code directories are identical. Regenerate a target manifest with
+python scripts/update_manifest.py after applying a patch.
+
+Empty-directory clone verifier results for the code snapshots above, plus the
+two patch-applied clones, are in the sibling *.txt files. Raw verifier results:
+baseline 64 tests -> failures=23 errors=38; solution-ref/alt-ref 64/64;
+evade-1/2/3 each 64 tests with exactly one failure; both patch-applied clones 64/64.
