@@ -1,6 +1,6 @@
 {
   "01-home.png": {
-    "url": "http://127.0.0.1:8188/",
+    "url": "http://127.0.0.1:<ephemeral>/",
     "viewport": "1440x1000",
     "scroll_y": 0,
     "labels": {
@@ -19,7 +19,7 @@
     "latin_letters_in_visible_text": []
   },
   "02-early-bird-coupon-course.png": {
-    "url": "http://127.0.0.1:8188/courses/2/",
+    "url": "http://127.0.0.1:<ephemeral>/courses/2/",
     "viewport": "1440x1700",
     "scroll_y": 0,
     "labels": {
@@ -48,7 +48,7 @@
     "latin_letters_in_visible_text": []
   },
   "03-waitlist-offer-course.png": {
-    "url": "http://127.0.0.1:8188/courses/3/",
+    "url": "http://127.0.0.1:<ephemeral>/courses/3/",
     "viewport": "1440x1700",
     "scroll_y": 0,
     "labels": {
@@ -87,7 +87,7 @@
     "latin_letters_in_visible_text": []
   },
   "04-member-refund-ledger.png": {
-    "url": "http://127.0.0.1:8188/members/1/",
+    "url": "http://127.0.0.1:<ephemeral>/members/1/",
     "viewport": "1440x1000",
     "scroll_y": 0,
     "labels": {
@@ -105,7 +105,7 @@
     "latin_letters_in_visible_text": []
   },
   "05-enroll-success.png": {
-    "url": "http://127.0.0.1:8188/courses/2/",
+    "url": "http://127.0.0.1:<ephemeral>/courses/2/",
     "viewport": "1440x1700",
     "scroll_y": 0,
     "labels": {
@@ -132,7 +132,7 @@
     "latin_letters_in_visible_text": []
   },
   "06-enroll-error-invalid-coupon.png": {
-    "url": "http://127.0.0.1:8188/courses/4/",
+    "url": "http://127.0.0.1:<ephemeral>/courses/4/",
     "viewport": "1440x1700",
     "scroll_y": 0,
     "labels": {
@@ -157,7 +157,7 @@
     "latin_letters_in_visible_text": []
   },
   "07-cancel-success-refund.png": {
-    "url": "http://127.0.0.1:8188/members/4/",
+    "url": "http://127.0.0.1:<ephemeral>/members/4/",
     "viewport": "1440x1000",
     "scroll_y": 0,
     "labels": {
