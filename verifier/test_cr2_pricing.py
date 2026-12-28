@@ -337,8 +337,12 @@ class PricingTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         enrollment = Enrollment.objects.get(member=self.member, course=self.course)
-        self.assertEqual(enrollment.discount_cents, 1000)
-        self.assertEqual(enrollment.price_cents, 9000)
+        _, body = member_json(self.client, self.member)
+        item = next(
+            entry for entry in body["enrollments"] if entry["course_id"] == self.course.pk
+        )
+        self.assertEqual(item["discount_cents"], 1000)
+        self.assertEqual(item["price_cents"], 9000)
         self.assertEqual(ledger_entries(enrollment, "charge").count(), 1)
         self.assertEqual(ledger_entries(enrollment, "charge").first().amount_cents, 9000)
         text = assert_chinese_page(self, response)
