@@ -256,7 +256,9 @@ class WaitlistTests(TestCase):
         self.assertEqual(Enrollment.objects.get(pk=offered_id).status, "expired")
 
     def test_cr1_sweep_empty_body_and_invalid_as_of(self):
-        empty = self.client.post("/api/ops/sweep/")
+        empty = self.client.post(
+            "/api/ops/sweep/", data=b"", content_type="application/json"
+        )
         self.assertEqual(empty.status_code, 200)
         self.assertEqual(empty.json(), {"expired_count": 0, "promoted_ids": []})
         for value in ("not-an-iso-date", 123, [], {}):
