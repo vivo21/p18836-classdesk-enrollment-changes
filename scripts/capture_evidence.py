@@ -221,7 +221,6 @@ def main():
 
             page.goto(base + "/", wait_until="load")
             record(
-                page,
                 "01-home.png",
                 "参考解课程总览：六门课程、已确认/候补/待确认/剩余人数；基础摄影构图已满并显示候补与待确认人数。",
                 "运营/学员公开总览",
@@ -232,7 +231,6 @@ def main():
             page.set_viewport_size({"width": 1440, "height": 1700})
             page.goto(f"{base}/courses/{course2.pk}/", wait_until="load")
             record(
-                page,
                 "02-early-bird-coupon-course.png",
                 "参考解课程详情（陶艺拉坯两周班）：显示票价、早鸟价、早鸟截止、选择学员、优惠码输入框与立即报名。",
                 "运营/学员报名页",
@@ -242,7 +240,6 @@ def main():
 
             page.goto(f"{base}/courses/{course3.pk}/", wait_until="load")
             record(
-                page,
                 "03-waitlist-offer-course.png",
                 "参考解课程详情（基础摄影构图，容量 4 已满）：报名按钮为加入候补；候补队列显示沈予安待确认、周知夏候补中及确认名额/放弃名额/取消候补按钮。",
                 "运营处理候补邀约页",
@@ -257,7 +254,6 @@ def main():
             page.set_viewport_size({"width": 1440, "height": 1000})
             page.goto(f"{base}/members/{member1.pk}/", wait_until="load")
             record(
-                page,
                 "04-member-refund-ledger.png",
                 "参考解学员详情（林澈）：基础摄影构图已取消，账单明细显示报名收费 198.00 元与退款 158.40 元。",
                 "学员账单与退款页",
@@ -275,7 +271,6 @@ def main():
             charge = LedgerEntry.objects.get(enrollment=enrollment, kind="charge")
             assert enrollment.price_cents == 20800 and charge.amount_cents == 20800
             record(
-                page,
                 "05-enroll-success.png",
                 "提交报名后的成功反馈：选择学员林澈、填写 WELCOME15，课程详情页显示报名成功、已收取 208.00 元，并新增林澈的已确认记录。",
                 "运营/学员报名成功后",
@@ -291,7 +286,6 @@ def main():
             page.wait_for_load_state("load")
             assert not Enrollment.objects.filter(member=member3, course=course4).exists()
             record(
-                page,
                 "06-enroll-error-invalid-coupon.png",
                 "提交无效优惠码后的失败反馈：选择学员周知夏、填写 NOT-A-CODE，课程详情页显示报名未完成与优惠码不可用，未新增报名。",
                 "运营/学员报名失败状态",
@@ -317,7 +311,6 @@ def main():
             assert cancelled_enrollment is not None and refund_entry is not None
             assert after_confirmed == before_confirmed - 1
             record(
-                page,
                 "07-cancel-success-refund.png",
                 "从学员详情页提交取消后的成功反馈：显示报名已取消、账单已同步，课程状态为已取消，并新增退款账单。",
                 "运营/学员取消成功后",
