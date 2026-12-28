@@ -35,3 +35,14 @@
 ## 6. 交付前复核
 - 六个代码分支与独立 workspace 仓库均已推送；匿名链接门禁、64 例六分支矩阵、两变体、迁移升级、空目录克隆与补丁边界证据在 `evidence/`。
 - 交付包 `candidate` 包含答案；独立 workspace 仓库只有干净 v1。审查方可通过 verifier 独立重跑；执行会话不推 main、不向平台提交 solution。
+
+## 7. 第 2 轮独立审查与第 3 轮修复
+
+独立审查第 2 轮判 FAIL，指出 3 项缺陷：verifier 强制 `early_bird_price_cents` 与 `early_bird_until` 必须同时设置，但 CR-02 可见规格未写该配对规则；非字符串 `coupon_code` 的 `invalid_request` 错误码未在 API 文档定义；截图抓取脚本未入交付仓库，EVIDENCE 没有一条命令复跑方式。
+
+第 3 轮按审查允许的方案 A 处理：
+
+- **早鸟配对规则**：在 `changes/CR-02-pricing-and-coupons.md` 明文写「早鸟价与早鸟截止时间必须同时设置；只设置其一为非法配置，写入必须被拒绝（数据库约束或校验异常）；都为空表示无早鸟活动」，交付包与独立 workspace 仓库同步；verifier 断言与两套参考解的约束、0003 迁移保持不变。
+- **非字符串优惠码错误码**：`docs/API.md` 报名节明确非字符串（数字、数组、对象等）`coupon_code` 返回 400 `invalid_request`，错误表同步补行；两仓库同步；实现与 verifier 不变。
+- **截图脚本入库**：新增 `scripts/capture_evidence.py` 与 `requirements-evidence.txt`（`playwright==1.66.1`）；脚本独立创建/迁移演示库、确定性 seed、建立候补/退款场景、启动 Django、用 Playwright + Edge 抓 7 张图并执行页面标签/几何/数据库断言，任一失败非零退出；README 与 EVIDENCE 写明一条命令复跑、环境变量与浏览器版本。已在 `solution-ref` 实际执行成功并重出 7 张截图，更新 `manifest.json` 与 `assertions.json`。
+- **复核**：64 例 verifier、应用代码与迁移未变；最终 HEAD 重跑确认 `solution-ref`/`alt-ref` 各 64/64，`main` `FAILED (failures=23, errors=38)`，`evade-1/2/3` 各 1 失败，补丁应用树与参考分支的差异仍只有分支专属 `MANIFEST.sha256`。
