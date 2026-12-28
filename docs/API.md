@@ -173,7 +173,7 @@
 {"enrollment": 报名对象, "charged_cents": 16800}
 ```
 
-状态变 `confirmed`，`offer_expires_at` 清空，按快照 `price_cents` 写一条 `charge`，`charged_cents` 等于该金额。已不是 `offered` 时 409 `not_offered`；超过邀约到期时间时 409 `offer_expired` 且不得收费；课程已开始 409 `course_started`；报名不存在 404 `enrollment_not_found`。
+状态变 `confirmed`，`offer_expires_at` 清空，按快照 `price_cents` 写一条 `charge`，`charged_cents` 等于该金额。已不是 `offered` 时 409 `not_offered`；当前时间达到或超过 `offer_expires_at`（含恰好到期）时 409 `offer_expired` 且不得收费；课程已开始 409 `course_started`；报名不存在 404 `enrollment_not_found`。
 
 ### `POST /api/enrollments/<id>/offer/decline/`
 

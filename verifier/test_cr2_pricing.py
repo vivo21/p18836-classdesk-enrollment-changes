@@ -1,9 +1,11 @@
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.apps import apps
-from django.db import connections
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, connections, transaction
 from django.test import Client, TestCase, TransactionTestCase
 from django.utils import timezone
 
@@ -18,6 +20,7 @@ from .support import (
     make_course,
     make_member,
     member_json,
+    post_json,
     remove_slow_insert_trigger,
 )
 
@@ -78,6 +81,56 @@ class PricingTests(TestCase):
         self.assertEqual(item["price_cents"], 10000)
         self.assertEqual(response.json()["charged_cents"], 10000)
 
+    def test_cr2_early_bird_cutoff_exact_is_regular_price(self):
+        fixed = timezone.now().replace(microsecond=0)
+        course = make_course(
+            title="早鸟精确截止课程",
+            capacity=5,
+            price_cents=10000,
+            early_bird_price_cents=8000,
+            early_bird_until=fixed,
+        )
+        with patch("django.utils.timezone.now", return_value=fixed):
+            response = enroll(self.client, self.member, course)
+        self.assertEqual(response.status_code, 201)
+        item = response.json()["enrollment"]
+        self.assertEqual(item["subtotal_cents"], 10000)
+        self.assertEqual(item["price_cents"], 10000)
+        self.assertEqual(item["discount_cents"], 0)
+
+    def test_cr2_early_bird_configuration_must_be_valid(self):
+        until = timezone.now() + timedelta(days=1)
+        for index, invalid_price in enumerate((0, 10000, 12000)):
+            with self.subTest(invalid_price=invalid_price):
+                with self.assertRaises((IntegrityError, ValidationError)):
+                    with transaction.atomic():
+                        make_course(
+                            title="非法早鸟课程",
+                            code=f"BAD-EARLY-{index}",
+                            capacity=5,
+                            price_cents=10000,
+                            early_bird_price_cents=invalid_price,
+                            early_bird_until=until,
+                        )
+        with self.assertRaises((IntegrityError, ValidationError)):
+            with transaction.atomic():
+                make_course(
+                    title="缺截止时间早鸟课程",
+                    code="BAD-EARLY-NO-UNTIL",
+                    capacity=5,
+                    price_cents=10000,
+                    early_bird_price_cents=8000,
+                )
+        valid = make_course(
+            title="合法早鸟课程",
+            code="GOOD-EARLY",
+            capacity=5,
+            price_cents=10000,
+            early_bird_price_cents=8000,
+            early_bird_until=until,
+        )
+        self.assertEqual(valid.early_bird_price_cents, 8000)
+
     def test_cr2_coupon_percent_applies_to_early_bird_subtotal(self):
         course = make_course(
             title="早鸟叠加卷课程",
@@ -129,6 +182,54 @@ class PricingTests(TestCase):
             self.assertEqual(response.json()["error"], "invalid_coupon")
         self.assertEqual(Enrollment.objects.count(), 0)
         self.assertEqual(LedgerEntry.objects.count(), 0)
+
+    def test_cr2_coupon_valid_window_exact_boundaries(self):
+        fixed = timezone.now().replace(microsecond=0)
+        make_coupon(
+            "STARTNOW",
+            percent_off=10,
+            max_discount_cents=5000,
+            valid_from=fixed,
+            valid_until=fixed + timedelta(hours=1),
+        )
+        make_coupon(
+            "ENDNOW",
+            percent_off=10,
+            max_discount_cents=5000,
+            valid_from=fixed - timedelta(hours=1),
+            valid_until=fixed,
+        )
+        valid_course = make_course(title="生效边界课程", capacity=5, price_cents=10000)
+        expired_course = make_course(title="失效边界课程", capacity=5, price_cents=10000)
+        with patch("django.utils.timezone.now", return_value=fixed):
+            valid = enroll(self.client, self.member, valid_course, coupon_code="STARTNOW")
+            expired = enroll(self.client, self.member, expired_course, coupon_code="ENDNOW")
+        self.assertEqual(valid.status_code, 201)
+        self.assertEqual(valid.json()["enrollment"]["discount_cents"], 1000)
+        self.assertEqual(expired.status_code, 400)
+        self.assertEqual(expired.json()["error"], "invalid_coupon")
+
+    def test_cr2_coupon_blank_none_and_wrong_type(self):
+        for index, value in enumerate((None, "", "   ")):
+            member = make_member(f"空优惠码学员{index}")
+            course = make_course(
+                title=f"空优惠码课程{index}",
+                code=f"BLANK-{index}",
+                capacity=5,
+                price_cents=10000,
+            )
+            payload = {"member_id": member.pk, "course_id": course.pk, "coupon_code": value}
+            response = post_json(self.client, "/api/enrollments/", payload)
+            self.assertEqual(response.status_code, 201, msg=f"value={value!r}")
+            item = response.json()["enrollment"]
+            self.assertEqual(item["discount_cents"], 0)
+            self.assertEqual(item["price_cents"], 10000)
+            self.assertIsNone(item["coupon_code"])
+        wrong_course = make_course(title="错误优惠码类型课程", capacity=5, price_cents=10000)
+        for value in (123, ["X"], {"code": "X"}):
+            response = enroll(self.client, self.member, wrong_course, coupon_code=value)
+            self.assertEqual(response.status_code, 400, msg=f"value={value!r}")
+            self.assertEqual(response.json()["error"], "invalid_request")
 
     def test_cr2_coupon_is_single_open_use_per_member_across_courses(self):
         first = make_course(title="优惠码课程甲", capacity=5, price_cents=10000)
@@ -226,6 +327,22 @@ class PricingTests(TestCase):
         text = assert_chinese_page(self, response)
         for label in ("早鸟价", "优惠码", "选择学员"):
             self.assertIn(label, text)
+
+    def test_cr2_course_form_applies_coupon(self):
+        make_coupon("FORM10", percent_off=10, max_discount_cents=5000)
+        response = self.client.post(
+            f"/courses/{self.course.pk}/enroll/",
+            data={"member_id": self.member.pk, "coupon_code": "  form10  "},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        enrollment = Enrollment.objects.get(member=self.member, course=self.course)
+        self.assertEqual(enrollment.discount_cents, 1000)
+        self.assertEqual(enrollment.price_cents, 9000)
+        self.assertEqual(ledger_entries(enrollment, "charge").count(), 1)
+        self.assertEqual(ledger_entries(enrollment, "charge").first().amount_cents, 9000)
+        text = assert_chinese_page(self, response)
+        self.assertIn("报名成功", text)
 
 
 class CouponConcurrencyTests(TransactionTestCase):

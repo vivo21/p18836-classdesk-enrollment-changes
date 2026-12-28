@@ -1,6 +1,7 @@
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.db import connections
 from django.test import Client, TestCase, TransactionTestCase
@@ -94,6 +95,34 @@ class RefundTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["refund_cents"], 8000)
 
+    def test_cr3_exact_seven_days_48_hours_and_one_second_less(self):
+        fixed = timezone.now().replace(microsecond=0)
+        scenarios = (
+            (timedelta(days=7), 10000),
+            (timedelta(hours=48), 8000),
+            (timedelta(hours=48) - timedelta(seconds=1), 5000),
+            (timedelta(days=7) - timedelta(seconds=1), 8000),
+        )
+        for index, (delta, expected) in enumerate(scenarios):
+            with self.subTest(delta=delta):
+                member = make_member(f"精确边界学员{index}")
+                course = make_course(
+                    title=f"精确边界课程{index}",
+                    code=f"EXACT-{index}",
+                    capacity=5,
+                    price_cents=10000,
+                    start_at=fixed + delta,
+                )
+                with patch("django.utils.timezone.now", return_value=fixed):
+                    enrolled = enroll(self.client, member, course)
+                    self.assertEqual(enrolled.status_code, 201)
+                    enrollment_id = enrolled.json()["enrollment"]["id"]
+                    response = self.client.post(
+                        f"/api/enrollments/{enrollment_id}/cancel/"
+                    )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["refund_cents"], expected)
+
     def test_cr3_started_course_cancel_rejected(self):
         course, enrollment_id = self._enroll(price_cents=10000, start_delta=timedelta(days=1))
         Course.objects.filter(pk=course.pk).update(start_at=timezone.now() - timedelta(hours=1))
@@ -165,6 +194,32 @@ class RefundTests(TestCase):
         response = self._cancel(enrollment_id)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["refund_cents"], 10000)
+
+    def test_cr3_reenroll_uses_new_price_and_keeps_refund_history(self):
+        course, first_id = self._enroll(
+            price_cents=10000, start_delta=timedelta(days=8)
+        )
+        self.assertEqual(self._cancel(first_id).status_code, 200)
+        Course.objects.filter(pk=course.pk).update(price_cents=12000)
+        again = enroll(self.client, self.member, course)
+        self.assertEqual(again.status_code, 201)
+        second_id = again.json()["enrollment"]["id"]
+        self.assertNotEqual(second_id, first_id)
+        self.assertEqual(again.json()["enrollment"]["price_cents"], 12000)
+        self.assertEqual(again.json()["charged_cents"], 12000)
+        self.assertEqual(Enrollment.objects.get(pk=first_id).status, "cancelled")
+        self.assertEqual(
+            ledger_entries(Enrollment.objects.get(pk=first_id), "refund").count(), 1
+        )
+        self.assertEqual(
+            ledger_entries(Enrollment.objects.get(pk=second_id), "charge").count(), 1
+        )
+        self.assertEqual(
+            ledger_entries(Enrollment.objects.get(pk=second_id), "charge")
+            .first()
+            .amount_cents,
+            12000,
+        )
 
     def test_cr3_member_page_shows_chinese_refund_ledger(self):
         _, enrollment_id = self._enroll(price_cents=10000, start_delta=timedelta(days=8))

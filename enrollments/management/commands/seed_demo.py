@@ -1,7 +1,8 @@
 from datetime import timedelta
 
+from django.apps import apps
 from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -80,14 +81,28 @@ class Command(BaseCommand):
             Enrollment.objects.all().delete()
             Course.objects.all().delete()
             Member.objects.all().delete()
+            for model in apps.get_app_config("enrollments").get_models():
+                table = model._meta.db_table
+                with connection.cursor() as cursor:
+                    cursor.execute(f'ALTER SEQUENCE IF EXISTS "{table}_id_seq" RESTART WITH 1')
         elif Member.objects.exists() or Course.objects.exists():
             self.stdout.write("demo data already exists; pass --reset to rebuild")
             return
 
-        members = [Member.objects.create(name=name, email=email) for name, email in MEMBERS]
+        member_base = anchor - timedelta(days=30)
+        members = []
+        for index, (name, email) in enumerate(MEMBERS):
+            member = Member.objects.create(name=name, email=email)
+            Member.objects.filter(pk=member.pk).update(
+                created_at=member_base + timedelta(seconds=index)
+            )
+            member.refresh_from_db(fields=["created_at"])
+            members.append(member)
+
         courses = {}
-        for code, title, offset, capacity, price in COURSES:
-            courses[code] = Course.objects.create(
+        course_base = anchor - timedelta(days=30, seconds=100)
+        for index, (code, title, offset, capacity, price) in enumerate(COURSES):
+            course = Course.objects.create(
                 code=code,
                 title=title,
                 start_at=anchor + timedelta(days=offset),
@@ -95,8 +110,14 @@ class Command(BaseCommand):
                 price_cents=price,
                 is_published=True,
             )
+            Course.objects.filter(pk=course.pk).update(
+                created_at=course_base + timedelta(seconds=index)
+            )
+            course.refresh_from_db(fields=["created_at"])
+            courses[code] = course
 
-        for code, member_index in SEATS:
+        enrollment_base = anchor - timedelta(days=5)
+        for index, (code, member_index) in enumerate(SEATS):
             course = courses[code]
             member = members[member_index - 1]
             enrollment = Enrollment.objects.create(
@@ -105,12 +126,18 @@ class Command(BaseCommand):
                 status=Enrollment.Status.CONFIRMED,
                 price_cents=course.price_cents,
             )
-            LedgerEntry.objects.create(
+            enrollment_time = enrollment_base + timedelta(minutes=index)
+            Enrollment.objects.filter(pk=enrollment.pk).update(created_at=enrollment_time)
+            enrollment.created_at = enrollment_time
+            entry = LedgerEntry.objects.create(
                 member=member,
                 enrollment=enrollment,
                 kind=LedgerEntry.Kind.CHARGE,
                 amount_cents=course.price_cents,
                 memo="课程报名收费",
+            )
+            LedgerEntry.objects.filter(pk=entry.pk).update(
+                created_at=enrollment_time + timedelta(seconds=1)
             )
 
         self.stdout.write(

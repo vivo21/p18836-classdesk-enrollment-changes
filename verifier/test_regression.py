@@ -1,5 +1,7 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
+from unittest.mock import patch
 
+from django.apps import apps
 from django.core.management import call_command
 from django.test import Client, TestCase
 from django.utils import timezone
@@ -134,3 +136,94 @@ class RegressionTests(TestCase):
         self.assertEqual(Course.objects.count(), 6)
         self.assertEqual(Enrollment.objects.count(), 18)
         self.assertEqual(LedgerEntry.objects.count(), 18)
+
+    def _seed_snapshot(self):
+        def rows(model, names):
+            existing = {field.name for field in model._meta.fields}
+            selected = [name for name in names if name in existing]
+            values = model.objects.order_by("pk").values_list(*selected)
+            return [
+                tuple(
+                    value.isoformat() if isinstance(value, datetime) else value
+                    for value in row
+                )
+                for row in values
+            ]
+
+        snapshot = {
+            "members": rows(Member, ["id", "name", "email", "created_at"]),
+            "courses": rows(
+                Course,
+                [
+                    "id",
+                    "code",
+                    "title",
+                    "start_at",
+                    "capacity",
+                    "price_cents",
+                    "is_published",
+                    "created_at",
+                    "early_bird_price_cents",
+                    "early_bird_until",
+                ],
+            ),
+            "enrollments": rows(
+                Enrollment,
+                [
+                    "id",
+                    "member_id",
+                    "course_id",
+                    "status",
+                    "price_cents",
+                    "created_at",
+                    "cancelled_at",
+                    "subtotal_cents",
+                    "discount_cents",
+                    "coupon_code",
+                    "offer_expires_at",
+                    "quote_subtotal",
+                    "quote_discount",
+                    "coupon_snapshot",
+                    "offer_deadline",
+                ],
+            ),
+            "ledger": rows(
+                LedgerEntry,
+                ["id", "member_id", "enrollment_id", "kind", "amount_cents", "memo", "created_at"],
+            ),
+        }
+        try:
+            Coupon = apps.get_model("enrollments", "Coupon")
+        except LookupError:
+            Coupon = None
+        if Coupon is not None:
+            snapshot["coupons"] = rows(
+                Coupon,
+                [
+                    "id",
+                    "code",
+                    "percent_off",
+                    "max_discount_cents",
+                    "active",
+                    "valid_from",
+                    "valid_until",
+                    "created_at",
+                ],
+            )
+        return snapshot
+
+    def test_regression_seed_demo_is_deterministic(self):
+        anchor = "2026-12-28T22:00:00+08:00"
+        first_runtime = timezone.now().replace(microsecond=0)
+        second_runtime = first_runtime + timedelta(hours=9)
+        with patch("django.utils.timezone.now", return_value=first_runtime):
+            call_command("seed_demo", reset=True, anchor=anchor, verbosity=0)
+        first = self._seed_snapshot()
+        self.assertEqual(Member.objects.order_by("pk").first().pk, 1)
+        self.assertEqual(Course.objects.order_by("pk").first().pk, 1)
+        self.assertEqual(Enrollment.objects.order_by("pk").first().pk, 1)
+        self.assertEqual(LedgerEntry.objects.order_by("pk").first().pk, 1)
+        with patch("django.utils.timezone.now", return_value=second_runtime):
+            call_command("seed_demo", reset=True, anchor=anchor, verbosity=0)
+        second = self._seed_snapshot()
+        self.assertEqual(first, second)

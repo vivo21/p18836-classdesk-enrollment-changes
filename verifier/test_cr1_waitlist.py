@@ -1,6 +1,7 @@
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from django.db import connection, connections
 from django.test import Client, TestCase, TransactionTestCase
@@ -43,6 +44,16 @@ class WaitlistTests(TestCase):
     def _api_enrollment(self, member, enrollment_id):
         _, body = member_json(self.client, member)
         return next(item for item in body["enrollments"] if item["id"] == enrollment_id)
+
+    def _offer_scenario(self):
+        first_id = self._enroll(self.members[0]).json()["enrollment"]["id"]
+        self._enroll(self.members[1])
+        offered_id = self._enroll(self.members[2]).json()["enrollment"]["id"]
+        next_id = self._enroll(self.members[3]).json()["enrollment"]["id"]
+        self.client.post(f"/api/enrollments/{first_id}/cancel/")
+        offered = self._api_enrollment(self.members[2], offered_id)
+        expires_at = datetime.fromisoformat(offered["offer_expires_at"])
+        return offered_id, expires_at, next_id
 
     def test_cr1_full_course_waitlists_without_charging(self):
         first = self._enroll(self.members[0])
@@ -209,6 +220,156 @@ class WaitlistTests(TestCase):
         enrollment = Enrollment.objects.get(pk=offered_id)
         self.assertEqual(enrollment.status, "expired")
         self.assertEqual(ledger_entries(enrollment).count(), 0)
+
+    def test_cr1_offer_accept_exactly_at_expiry_is_offer_expired(self):
+        offered_id, expires_at, _ = self._offer_scenario()
+        with patch("django.utils.timezone.now", return_value=expires_at):
+            response = self.client.post(f"/api/enrollments/{offered_id}/offer/accept/")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"], "offer_expired")
+        enrollment = Enrollment.objects.get(pk=offered_id)
+        self.assertEqual(enrollment.status, "offered")
+        self.assertEqual(ledger_entries(enrollment).count(), 0)
+
+    def test_cr1_offer_accept_one_second_before_expiry_succeeds(self):
+        offered_id, expires_at, _ = self._offer_scenario()
+        with patch(
+            "django.utils.timezone.now",
+            return_value=expires_at - timedelta(seconds=1),
+        ):
+            response = self.client.post(f"/api/enrollments/{offered_id}/offer/accept/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["charged_cents"], 10000)
+        self.assertEqual(Enrollment.objects.get(pk=offered_id).status, "confirmed")
+        self.assertEqual(
+            ledger_entries(Enrollment.objects.get(pk=offered_id), "charge").count(), 1
+        )
+
+    def test_cr1_sweep_at_exact_expiry_expires_offer(self):
+        offered_id, expires_at, next_id = self._offer_scenario()
+        response = post_json(
+            self.client, "/api/ops/sweep/", {"as_of": expires_at.isoformat()}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["expired_count"], 1)
+        self.assertEqual(response.json()["promoted_ids"], [next_id])
+        self.assertEqual(Enrollment.objects.get(pk=offered_id).status, "expired")
+
+    def test_cr1_sweep_empty_body_and_invalid_as_of(self):
+        empty = self.client.post("/api/ops/sweep/")
+        self.assertEqual(empty.status_code, 200)
+        self.assertEqual(empty.json(), {"expired_count": 0, "promoted_ids": []})
+        for value in ("not-an-iso-date", 123, [], {}):
+            response = post_json(self.client, "/api/ops/sweep/", {"as_of": value})
+            self.assertEqual(response.status_code, 400, msg=f"as_of={value!r}")
+            self.assertEqual(response.json()["error"], "invalid_request")
+
+    def test_cr1_declined_offer_cannot_be_cancelled(self):
+        offered_id, _, _ = self._offer_scenario()
+        declined = self.client.post(f"/api/enrollments/{offered_id}/offer/decline/")
+        self.assertEqual(declined.status_code, 200)
+        response = self.client.post(f"/api/enrollments/{offered_id}/cancel/")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"], "not_cancellable")
+        self.assertEqual(Enrollment.objects.get(pk=offered_id).status, "declined")
+
+    def test_cr1_expired_offer_cannot_be_cancelled(self):
+        offered_id, expires_at, _ = self._offer_scenario()
+        post_json(
+            self.client, "/api/ops/sweep/", {"as_of": expires_at.isoformat()}
+        )
+        response = self.client.post(f"/api/enrollments/{offered_id}/cancel/")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"], "not_cancellable")
+        self.assertEqual(Enrollment.objects.get(pk=offered_id).status, "expired")
+
+    def test_cr1_accept_started_offer_returns_course_started(self):
+        offered_id, _, _ = self._offer_scenario()
+        Course.objects.filter(pk=self.course.pk).update(
+            start_at=timezone.now() - timedelta(hours=1)
+        )
+        response = self.client.post(f"/api/enrollments/{offered_id}/offer/accept/")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"], "course_started")
+        enrollment = Enrollment.objects.get(pk=offered_id)
+        self.assertEqual(enrollment.status, "offered")
+        self.assertEqual(ledger_entries(enrollment).count(), 0)
+
+    def test_cr1_missing_enrollment_actions_return_not_found(self):
+        for suffix in ("cancel", "offer/accept", "offer/decline"):
+            response = self.client.post(f"/api/enrollments/999999/{suffix}/")
+            self.assertEqual(response.status_code, 404, msg=suffix)
+            self.assertEqual(response.json()["error"], "enrollment_not_found")
+
+    def test_cr1_unpublished_course_is_excluded_from_lists(self):
+        hidden = make_course(
+            title="未发布隐藏课程",
+            capacity=5,
+            price_cents=10000,
+            is_published=False,
+        )
+        response = self.client.get("/api/courses/")
+        self.assertEqual(response.status_code, 200)
+        ids = [item["id"] for item in response.json()["courses"]]
+        self.assertNotIn(hidden.pk, ids)
+        home = self.client.get("/")
+        self.assertEqual(home.status_code, 200)
+        self.assertNotContains(home, "未发布隐藏课程")
+
+    def test_cr1_offer_forms_accept_and_decline(self):
+        accept_course = make_course(
+            title="表单确认课",
+            capacity=1,
+            price_cents=10000,
+            start_at=timezone.now() + timedelta(days=8),
+        )
+        first_id = self._enroll(self.members[0], accept_course).json()["enrollment"]["id"]
+        accepted_id = self._enroll(self.members[1], accept_course).json()["enrollment"]["id"]
+        self.client.post(f"/api/enrollments/{first_id}/cancel/")
+        accepted = self.client.post(f"/enrollments/{accepted_id}/offer/accept/")
+        self.assertEqual(accepted.status_code, 302)
+        self.assertEqual(accepted.url, f"/courses/{accept_course.pk}/")
+        self.assertEqual(Enrollment.objects.get(pk=accepted_id).status, "confirmed")
+        self.assertEqual(
+            ledger_entries(Enrollment.objects.get(pk=accepted_id), "charge").count(), 1
+        )
+
+        decline_course = make_course(
+            title="表单放弃课",
+            capacity=1,
+            price_cents=10000,
+            start_at=timezone.now() + timedelta(days=8),
+        )
+        confirmed_id = self._enroll(self.members[2], decline_course).json()["enrollment"]["id"]
+        declined_id = self._enroll(self.members[3], decline_course).json()["enrollment"]["id"]
+        self.client.post(f"/api/enrollments/{confirmed_id}/cancel/")
+        declined = self.client.post(f"/enrollments/{declined_id}/offer/decline/")
+        self.assertEqual(declined.status_code, 302)
+        self.assertEqual(declined.url, f"/courses/{decline_course.pk}/")
+        self.assertEqual(Enrollment.objects.get(pk=declined_id).status, "declined")
+        self.assertEqual(ledger_entries(Enrollment.objects.get(pk=declined_id)).count(), 0)
+
+    def test_cr1_waitlist_positions_recompute_after_middle_cancel(self):
+        self._enroll(self.members[0])
+        self._enroll(self.members[1])
+        first_wait = self._enroll(self.members[2]).json()["enrollment"]["id"]
+        middle_wait = self._enroll(self.members[3]).json()["enrollment"]["id"]
+        last_wait = self._enroll(self.members[4]).json()["enrollment"]["id"]
+        self.client.post(f"/api/enrollments/{middle_wait}/cancel/")
+        self.assertEqual(
+            self._api_enrollment(self.members[2], first_wait)["waitlist_position"], 1
+        )
+        self.assertEqual(
+            self._api_enrollment(self.members[4], last_wait)["waitlist_position"], 2
+        )
+        first_confirmed = Enrollment.objects.filter(
+            member=self.members[0], course=self.course, status="confirmed"
+        ).get().pk
+        self.client.post(f"/api/enrollments/{first_confirmed}/cancel/")
+        self.assertEqual(Enrollment.objects.get(pk=first_wait).status, "offered")
+        self.assertEqual(
+            self._api_enrollment(self.members[4], last_wait)["waitlist_position"], 1
+        )
 
     def test_cr1_offered_seat_blocks_new_enrollment_after_queue_empties(self):
         course = make_course(
