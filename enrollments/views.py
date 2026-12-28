@@ -1,52 +1,19 @@
 import json
 
 from django.contrib import messages
-from django.db import transaction
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import Course, Enrollment, LedgerEntry, Member
+from . import flow
+from .models import Course, Enrollment, Member
 
 
 def _money_text(cents):
     amount = int(cents or 0)
     return f"¥{amount // 100}.{amount % 100:02d}"
-
-
-def _course_counts(course):
-    confirmed = course.enrollments.filter(status=Enrollment.Status.CONFIRMED).count()
-    remaining = max(course.capacity - confirmed, 0)
-    return {"confirmed_count": confirmed, "remaining": remaining, "is_full": remaining == 0}
-
-
-def _serialize_course(course):
-    counts = _course_counts(course)
-    return {
-        "id": course.id,
-        "code": course.code,
-        "title": course.title,
-        "start_at": course.start_at.isoformat(),
-        "capacity": course.capacity,
-        "price_cents": course.price_cents,
-        "confirmed_count": counts["confirmed_count"],
-        "remaining": counts["remaining"],
-        "is_full": counts["is_full"],
-    }
-
-
-def _serialize_enrollment(enrollment):
-    return {
-        "id": enrollment.id,
-        "member_id": enrollment.member_id,
-        "course_id": enrollment.course_id,
-        "status": enrollment.status,
-        "price_cents": enrollment.price_cents,
-        "created_at": enrollment.created_at.isoformat(),
-        "cancelled_at": enrollment.cancelled_at.isoformat() if enrollment.cancelled_at else None,
-    }
 
 
 def _error(code, status, message):
@@ -57,56 +24,42 @@ def _bad_request(message="请求格式不正确。"):
     return _error("invalid_request", 400, message)
 
 
-def _integer(value):
+def _int_value(value):
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError("expected integer")
     return value
 
 
-def _enroll(member_id, course_id):
-    """Old v1 behavior: count confirmed seats, insert, then charge."""
-    try:
-        member_id = _integer(member_id)
-        course_id = _integer(course_id)
-    except (TypeError, ValueError):
-        return None, _bad_request()
+def _body(request, allow_empty=False):
+    raw = request.body.decode("utf-8")
+    if not raw:
+        if allow_empty:
+            return {}
+        raise ValueError("empty body")
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("expected object")
+    return data
 
-    member = Member.objects.filter(pk=member_id).first()
-    if member is None:
-        return None, _error("member_not_found", 404, "未找到该学员。")
-    course = Course.objects.filter(pk=course_id).first()
-    if course is None:
-        return None, _error("course_not_found", 404, "未找到该课程。")
-    if timezone.now() >= course.start_at:
-        return None, _error("course_started", 409, "课程已开始，无法报名。")
 
-    with transaction.atomic():
-        confirmed = course.enrollments.filter(status=Enrollment.Status.CONFIRMED).count()
-        if confirmed >= course.capacity:
-            return None, _error("course_full", 409, "课程名额已满。")
-        enrollment = Enrollment.objects.create(
-            member=member,
-            course=course,
-            status=Enrollment.Status.CONFIRMED,
-            price_cents=course.price_cents,
-        )
-        LedgerEntry.objects.create(
-            member=member,
-            enrollment=enrollment,
-            kind=LedgerEntry.Kind.CHARGE,
-            amount_cents=course.price_cents,
-            memo="课程报名收费",
-        )
-    return {"enrollment": enrollment, "charged_cents": course.price_cents}, None
+def _decorate(course):
+    course.remaining = max(course.capacity - course.confirmed_count - course.offered_count, 0)
+    course.is_full = course.remaining == 0
+    course.early_bird_active = bool(
+        course.early_bird_price_cents is not None
+        and course.early_bird_until is not None
+        and timezone.now() < course.early_bird_until
+    )
+    return course
 
 
 def home(request):
-    courses = list(Course.objects.filter(is_published=True).order_by("start_at", "id"))
-    for course in courses:
-        counts = _course_counts(course)
-        course.confirmed_count = counts["confirmed_count"]
-        course.remaining = counts["remaining"]
-        course.is_full = counts["is_full"]
+    courses = [
+        _decorate(course)
+        for course in flow.course_cards()
+        .filter(is_published=True)
+        .order_by("start_at", "id")
+    ]
     return render(
         request,
         "home.html",
@@ -115,13 +68,18 @@ def home(request):
 
 
 def course_detail(request, pk):
-    course = get_object_or_404(Course, pk=pk)
-    counts = _course_counts(course)
-    course.confirmed_count = counts["confirmed_count"]
-    course.remaining = counts["remaining"]
-    course.is_full = counts["is_full"]
+    course = get_object_or_404(flow.course_cards(), pk=pk)
+    _decorate(course)
+    course.can_enroll = timezone.now() < course.start_at
     confirmed = (
         course.enrollments.filter(status=Enrollment.Status.CONFIRMED)
+        .select_related("member")
+        .order_by("created_at", "id")
+    )
+    queue = (
+        course.enrollments.filter(
+            status__in=(Enrollment.Status.WAITLISTED, Enrollment.Status.OFFERED)
+        )
         .select_related("member")
         .order_by("created_at", "id")
     )
@@ -131,6 +89,7 @@ def course_detail(request, pk):
         {
             "course": course,
             "confirmed": confirmed,
+            "queue": queue,
             "members": Member.objects.order_by("name", "id"),
         },
     )
@@ -154,42 +113,78 @@ def course_enroll_form(request, pk):
         member_id = int(request.POST.get("member_id", ""))
     except (TypeError, ValueError):
         member_id = None
-    result, error = _enroll(member_id, course.pk)
-    if error is not None:
-        messages.error(request, "报名未完成：请检查学员与名额。")
+    try:
+        enrollment, charged = flow.create_enrollment(
+            member_id, course.pk, request.POST.get("coupon_code", "")
+        )
+    except flow.FlowError as exc:
+        messages.error(request, f"报名未完成：{exc.message}")
     else:
-        messages.success(request, f"报名成功，已收取 {_money_text(result['charged_cents'])}。")
+        if enrollment.status == Enrollment.Status.CONFIRMED:
+            messages.success(request, f"报名成功，已收取 {_money_text(charged)}。")
+        else:
+            messages.success(request, "课程已满或已有候补，已加入候补队列。")
     return redirect("course_detail", pk=course.pk)
 
 
 @require_POST
 def enrollment_cancel_form(request, pk):
-    enrollment = get_object_or_404(Enrollment.objects.select_related("member", "course"), pk=pk)
-    if enrollment.status == Enrollment.Status.CONFIRMED:
-        enrollment.status = Enrollment.Status.CANCELLED
-        enrollment.cancelled_at = timezone.now()
-        enrollment.save(update_fields=["status", "cancelled_at"])
-    messages.success(request, "报名已取消。")
-    return redirect("member_detail", pk=enrollment.member_id)
+    probe = Enrollment.objects.filter(pk=pk).only("member_id").first()
+    if probe is None:
+        raise Http404("enrollment not found")
+    try:
+        flow.cancel_enrollment(pk)
+    except flow.FlowError as exc:
+        messages.error(request, f"取消未完成：{exc.message}")
+    else:
+        messages.success(request, "报名已取消，账单已同步。")
+    return redirect("member_detail", pk=probe.member_id)
+
+
+@require_POST
+def offer_accept_form(request, pk):
+    probe = Enrollment.objects.filter(pk=pk).only("course_id").first()
+    if probe is None:
+        raise Http404("enrollment not found")
+    try:
+        flow.accept_offer(pk)
+    except flow.FlowError as exc:
+        messages.error(request, f"确认未完成：{exc.message}")
+    else:
+        messages.success(request, "名额已确认。")
+    return redirect("course_detail", pk=probe.course_id)
+
+
+@require_POST
+def offer_decline_form(request, pk):
+    probe = Enrollment.objects.filter(pk=pk).only("course_id").first()
+    if probe is None:
+        raise Http404("enrollment not found")
+    try:
+        flow.decline_offer(pk)
+    except flow.FlowError as exc:
+        messages.error(request, f"操作未完成：{exc.message}")
+    else:
+        messages.success(request, "已放弃待确认名额，名额已传给下一位。")
+    return redirect("course_detail", pk=probe.course_id)
 
 
 @csrf_exempt
 @require_POST
 def api_create_enrollment(request):
     try:
-        body = json.loads(request.body.decode("utf-8") or "{}")
-    except (UnicodeDecodeError, json.JSONDecodeError):
+        body = _body(request)
+        member_id = _int_value(body.get("member_id"))
+        course_id = _int_value(body.get("course_id"))
+        coupon_code = body.get("coupon_code")
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
         return _bad_request()
-    if not isinstance(body, dict):
-        return _bad_request()
-    result, error = _enroll(body.get("member_id"), body.get("course_id"))
-    if error is not None:
-        return error
+    try:
+        enrollment, charged = flow.create_enrollment(member_id, course_id, coupon_code)
+    except flow.FlowError as exc:
+        return _error(exc.code, exc.status, exc.message)
     return JsonResponse(
-        {
-            "enrollment": _serialize_enrollment(result["enrollment"]),
-            "charged_cents": result["charged_cents"],
-        },
+        {"enrollment": flow.serialize_enrollment(enrollment), "charged_cents": charged},
         status=201,
     )
 
@@ -197,29 +192,77 @@ def api_create_enrollment(request):
 @csrf_exempt
 @require_POST
 def api_cancel_enrollment(request, pk):
-    enrollment = Enrollment.objects.filter(pk=pk).first()
-    if enrollment is None:
-        return _error("enrollment_not_found", 404, "未找到该报名。")
-    if enrollment.status == Enrollment.Status.CONFIRMED:
-        enrollment.status = Enrollment.Status.CANCELLED
-        enrollment.cancelled_at = timezone.now()
-        enrollment.save(update_fields=["status", "cancelled_at"])
+    try:
+        enrollment, refund, promoted = flow.cancel_enrollment(pk)
+    except flow.FlowError as exc:
+        return _error(exc.code, exc.status, exc.message)
     return JsonResponse(
-        {"enrollment": _serialize_enrollment(enrollment), "refund_cents": 0},
+        {
+            "enrollment": flow.serialize_enrollment(enrollment),
+            "refund_cents": refund,
+            "promoted_enrollment_id": promoted,
+        },
         status=200,
     )
 
 
+@csrf_exempt
+@require_POST
+def api_accept_offer(request, pk):
+    try:
+        enrollment, charged = flow.accept_offer(pk)
+    except flow.FlowError as exc:
+        return _error(exc.code, exc.status, exc.message)
+    return JsonResponse(
+        {"enrollment": flow.serialize_enrollment(enrollment), "charged_cents": charged},
+        status=200,
+    )
+
+
+@csrf_exempt
+@require_POST
+def api_decline_offer(request, pk):
+    try:
+        enrollment, promoted = flow.decline_offer(pk)
+    except flow.FlowError as exc:
+        return _error(exc.code, exc.status, exc.message)
+    return JsonResponse(
+        {
+            "enrollment": flow.serialize_enrollment(enrollment),
+            "promoted_enrollment_id": promoted,
+        },
+        status=200,
+    )
+
+
+@csrf_exempt
+@require_POST
+def api_sweep(request):
+    try:
+        body = _body(request, allow_empty=True)
+        as_of = body.get("as_of")
+        if as_of is not None and not isinstance(as_of, str):
+            raise ValueError("expected string")
+        expired_count, promoted_ids = flow.sweep_expired_offers(as_of)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+        return _bad_request()
+    except flow.FlowError as exc:
+        return _error(exc.code, exc.status, exc.message)
+    return JsonResponse(
+        {"expired_count": expired_count, "promoted_ids": promoted_ids}, status=200
+    )
+
+
 def api_course_list(request):
-    courses = list(Course.objects.filter(is_published=True).order_by("start_at", "id"))
-    return JsonResponse({"courses": [_serialize_course(course) for course in courses]})
+    courses = flow.course_cards().filter(is_published=True).order_by("start_at", "id")
+    return JsonResponse({"courses": [flow.serialize_course(course) for course in courses]})
 
 
 def api_course_detail(request, pk):
-    course = Course.objects.filter(pk=pk).first()
+    course = flow.get_course(pk)
     if course is None:
         return _error("course_not_found", 404, "未找到该课程。")
-    return JsonResponse(_serialize_course(course))
+    return JsonResponse(flow.serialize_course(course))
 
 
 def api_member_detail(request, pk):
@@ -230,19 +273,11 @@ def api_member_detail(request, pk):
     entries = member.ledger_entries.order_by("created_at", "id")
     return JsonResponse(
         {
-            "id": member.id,
+            "id": member.pk,
             "name": member.name,
-            "enrollments": [_serialize_enrollment(item) for item in enrollments],
-            "ledger": [
-                {
-                    "id": entry.id,
-                    "enrollment_id": entry.enrollment_id,
-                    "kind": entry.kind,
-                    "amount_cents": entry.amount_cents,
-                    "memo": entry.memo,
-                    "created_at": entry.created_at.isoformat(),
-                }
-                for entry in entries
+            "enrollments": [
+                flow.serialize_enrollment(enrollment) for enrollment in enrollments
             ],
+            "ledger": [flow.serialize_ledger(entry) for entry in entries],
         }
     )

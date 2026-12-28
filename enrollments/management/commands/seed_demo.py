@@ -6,7 +6,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from enrollments.models import Course, Enrollment, LedgerEntry, Member
+from enrollments.models import Coupon, Course, Enrollment, LedgerEntry, Member
 
 
 MEMBERS = [
@@ -81,6 +81,7 @@ class Command(BaseCommand):
             Enrollment.objects.all().delete()
             Course.objects.all().delete()
             Member.objects.all().delete()
+            Coupon.objects.all().delete()
             for model in apps.get_app_config("enrollments").get_models():
                 table = model._meta.db_table
                 with connection.cursor() as cursor:
@@ -116,6 +117,35 @@ class Command(BaseCommand):
             course.refresh_from_db(fields=["created_at"])
             courses[code] = course
 
+        courses["QM-102"].early_bird_price_cents = 23800
+        courses["QM-102"].early_bird_until = anchor + timedelta(days=7)
+        courses["QM-102"].save(update_fields=["early_bird_price_cents", "early_bird_until"])
+        courses["QM-106"].early_bird_price_cents = 19800
+        courses["QM-106"].early_bird_until = anchor + timedelta(days=10)
+        courses["QM-106"].save(update_fields=["early_bird_price_cents", "early_bird_until"])
+
+        coupon_base = anchor - timedelta(days=2)
+        welcome = Coupon.objects.create(
+            code="WELCOME15",
+            percent_off=15,
+            max_discount_cents=3000,
+            active=True,
+            valid_from=anchor - timedelta(days=1),
+            valid_until=anchor + timedelta(days=60),
+        )
+        Coupon.objects.filter(pk=welcome.pk).update(created_at=coupon_base)
+        early = Coupon.objects.create(
+            code="EARLY20",
+            percent_off=20,
+            max_discount_cents=5000,
+            active=True,
+            valid_from=anchor - timedelta(days=1),
+            valid_until=anchor + timedelta(days=45),
+        )
+        Coupon.objects.filter(pk=early.pk).update(
+            created_at=coupon_base + timedelta(seconds=1)
+        )
+
         enrollment_base = anchor - timedelta(days=5)
         for index, (code, member_index) in enumerate(SEATS):
             course = courses[code]
@@ -125,6 +155,8 @@ class Command(BaseCommand):
                 course=course,
                 status=Enrollment.Status.CONFIRMED,
                 price_cents=course.price_cents,
+                quote_subtotal=course.price_cents,
+                quote_discount=0,
             )
             enrollment_time = enrollment_base + timedelta(minutes=index)
             Enrollment.objects.filter(pk=enrollment.pk).update(created_at=enrollment_time)

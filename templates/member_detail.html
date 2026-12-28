@@ -21,6 +21,20 @@
                   {% csrf_token %}
                   <button class="danger" type="submit">取消报名</button>
                 </form>
+              {% elif enrollment.status == "waitlisted" %}
+                <form class="inline" method="post" action="{% url 'enrollment_cancel_form' enrollment.pk %}">
+                  {% csrf_token %}
+                  <button class="secondary" type="submit">取消候补</button>
+                </form>
+              {% elif enrollment.status == "offered" %}
+                <form class="inline" method="post" action="{% url 'offer_accept_form' enrollment.pk %}">
+                  {% csrf_token %}
+                  <button type="submit">确认名额</button>
+                </form>
+                <form class="inline" method="post" action="{% url 'offer_decline_form' enrollment.pk %}">
+                  {% csrf_token %}
+                  <button class="secondary" type="submit">放弃名额</button>
+                </form>
               {% else %}—{% endif %}
             </td>
           </tr>
