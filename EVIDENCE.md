@@ -111,6 +111,16 @@ Microsoft Edge 159.0.4402.78；Playwright 1.66.1（仅证据脚本使用，不�
 
 `manifest.json` 记录每张图的尺寸、角色、caption、场景、URL、viewport、scrollY、SHA-256 与 DOM 断言结果；`assertions.json` 是 Playwright 从真实页面读取的标签、元素几何、滚动位置与数据库检查结果，七张全部 `dom_assertions_ok=true` 且可见文本无拉丁字母。四个旧状态图的创建/取消时间由确定性种子与固定场景时间决定；操作反馈图展示浏览器动作当次的真实运行时间，manifest 明确记录了这一点。
 
+一条命令重出全套截图与断言（在 `solution-ref` 工作树运行，需要本机 Edge；脚本会重置默认独立演示库 `classdesk_evidence`，可用 `CLASS_DESK_DB_NAME` 指定其它库）：
+
+```powershell
+$env:CLASS_DESK_DB_PASSWORD = "<本机 PostgreSQL 密码>"
+.\.venv\Scripts\python.exe -m pip install -r requirements-evidence.txt
+.\.venv\Scripts\python.exe scripts\capture_evidence.py
+```
+
+脚本 `scripts/capture_evidence.py` 会自动创建/迁移演示库、运行确定性 seed、建立 QM-103 候补与取消场景、启动本地 Django、使用 Playwright + Edge 抓图并写入上述三份证据文件；DOM/数据库任一断言失败即非零退出。Playwright 版本 1.66.1（`requirements-evidence.txt`，Apache-2.0），仅证据工具，不属于运行依赖。
+
 ## 9. 已知取舍
 
 - 页面没有引入 JavaScript 框架，交互通过服务端表单完成；契约要求的展开、确认、取消与账单路径由渲染文本、重定向测试和真实浏览器截图共同覆盖。
