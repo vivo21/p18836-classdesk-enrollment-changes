@@ -80,7 +80,7 @@ SOURCES.md                  来源、授权与依赖许可
 EVIDENCE.md                 复现证据索引
 SELF-CHECK.md               公开自查摘要
 trajectory.md               构造与修复轨迹
-MANIFEST.sha256             本分支跟踪文件的 SHA-256 清单
+MANIFEST.sha256             本分支跟踪文件的 SHA-256 清单（不包含清单自身）
 ```
 
 ## verifier 设计
