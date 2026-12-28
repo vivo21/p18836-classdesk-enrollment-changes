@@ -28,6 +28,7 @@
 | sqlparse | 0.6.1 | BSD-3-Clause | Django 依赖 |
 | typing_extensions | 4.16.0 | PSF-2.0 | 类型扩展 |
 | tzdata | 2026.6 | Apache-2.0 | 时区数据 |
+| playwright | 1.66.1 | Apache-2.0 | 仅截图/DOM 证据脚本（requirements-evidence.txt，非运行依赖） |
 
 仓库只固定直接依赖 `Django==5.1.15` 与 `psycopg[binary]==3.3.11`；上游组件未修改、未复制进源码树，其许可与版权归各自项目所有。
 
