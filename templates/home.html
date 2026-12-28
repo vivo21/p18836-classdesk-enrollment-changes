@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load money %}
+{% block content %}
+  <section class="panel">
+    <h2>课程总览</h2>
+    <p class="muted">共 {{ courses|length }} 门课程，{{ member_count }} 位学员。点击课程查看名额与报名记录。</p>
+    <table>
+      <thead>
+        <tr>
+          <th>课程</th>
+          <th>开课时间</th>
+          <th>学费</th>
+          <th>名额</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for course in courses %}
+          <tr>
+            <td><a href="{% url 'course_detail' course.pk %}">{{ course.title }}</a></td>
+            <td>{{ course.start_at|date:"Y年n月j日 H:i" }}</td>
+            <td class="price">¥{{ course.price_cents|money }}</td>
+            <td>
+              {% if course.is_full %}
+                <span class="badge full">课程已满</span>
+              {% else %}
+                <span class="badge">剩余 {{ course.remaining }} 个名额</span>
+              {% endif %}
+              <div class="muted">已确认 {{ course.confirmed_count }} 人</div>
+            </td>
+            <td><a href="{% url 'course_detail' course.pk %}">查看详情</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5">暂时没有已发布的课程。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

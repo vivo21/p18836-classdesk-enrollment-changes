@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load money %}
+{% block content %}
+  <section class="panel">
+    <h2>{{ course.title }}</h2>
+    <p class="muted">开课时间：{{ course.start_at|date:"Y年n月j日 H:i" }}</p>
+    <p>学费：<span class="price">¥{{ course.price_cents|money }}</span>　名额：{{ course.capacity }} 人　已确认：{{ course.confirmed_count }} 人</p>
+    {% if course.is_full %}
+      <p><span class="badge full">课程已满</span></p>
+    {% else %}
+      <p><span class="badge">剩余 {{ course.remaining }} 个名额</span></p>
+    {% endif %}
+    <h3>报名</h3>
+    {% if course.is_full %}
+      <p>当前名额已满，暂时无法报名。</p>
+    {% else %}
+      <form method="post" action="{% url 'course_enroll_form' course.pk %}">
+        {% csrf_token %}
+        <label for="member_id">选择学员</label>
+        <select name="member_id" id="member_id" required>
+          {% for member in members %}
+            <option value="{{ member.pk }}">{{ member.name }}</option>
+          {% endfor %}
+        </select>
+        <p><button type="submit">立即报名</button></p>
+      </form>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h3>已确认学员</h3>
+    <table>
+      <thead><tr><th>学员</th><th>状态</th><th>实付</th><th>报名时间</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for enrollment in confirmed %}
+          <tr>
+            <td><a href="{% url 'member_detail' enrollment.member.pk %}">{{ enrollment.member.name }}</a></td>
+            <td>{{ enrollment.get_status_display }}</td>
+            <td>¥{{ enrollment.price_cents|money }}</td>
+            <td>{{ enrollment.created_at|date:"Y年n月j日 H:i" }}</td>
+            <td>
+              <form class="inline" method="post" action="{% url 'enrollment_cancel_form' enrollment.pk %}">
+                {% csrf_token %}
+                <button class="danger" type="submit">取消报名</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5">还没有已确认的报名。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

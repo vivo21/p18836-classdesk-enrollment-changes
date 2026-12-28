@@ -1,0 +1,55 @@
+{% load money %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>栖木工坊 · 课程报名台</title>
+  <style>
+    body { font-family: "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; margin: 0; background: #f4f1ea; color: #26302a; }
+    header { background: #234238; color: #f8f3e8; padding: 18px 32px; display: flex; align-items: center; gap: 32px; }
+    header h1 { margin: 0; font-size: 21px; letter-spacing: 1px; }
+    nav a { color: #f8f3e8; text-decoration: none; margin-right: 22px; font-size: 15px; }
+    main { max-width: 1120px; margin: 30px auto; padding: 0 24px 60px; }
+    .panel { background: #fffdf7; border: 1px solid #d9d1bf; border-radius: 10px; padding: 22px 26px; margin-bottom: 22px; box-shadow: 0 4px 14px rgba(47, 64, 54, 0.06); }
+    h2 { margin: 0 0 16px; font-size: 23px; }
+    h3 { margin: 20px 0 10px; font-size: 18px; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e6dfcf; vertical-align: top; }
+    th { color: #55645b; font-weight: 600; background: #f8f4e9; }
+    a { color: #1d5a46; }
+    .muted { color: #68766d; font-size: 13px; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 12px; background: #e7eee8; color: #234238; font-size: 13px; }
+    .badge.full { background: #f4d8ce; color: #7c2d16; }
+    .messages { list-style: none; padding: 0; margin: 0 0 20px; }
+    .messages li { padding: 12px 16px; border-radius: 8px; margin-bottom: 8px; background: #e4efe6; border: 1px solid #b7d1bd; }
+    .messages li.error { background: #fbe5dd; border-color: #e1b3a1; }
+    form.inline { display: inline; }
+    button { cursor: pointer; border: 0; border-radius: 7px; padding: 9px 16px; background: #234238; color: #fffdf7; font-size: 14px; }
+    button.secondary { background: #6f7d73; }
+    button.danger { background: #96442d; }
+    label { display: block; margin: 12px 0 5px; font-size: 14px; color: #43534a; }
+    input[type="text"], select { min-width: 240px; padding: 8px 10px; border: 1px solid #bdb6a5; border-radius: 6px; font-size: 14px; background: #fff; }
+    input[type="text"] { min-width: 300px; }
+    .price { font-weight: 700; color: #8b4029; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>栖木工坊 · 课程报名台</h1>
+    <nav>
+      <a href="{% url 'home' %}">课程总览</a>
+    </nav>
+  </header>
+  <main>
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li class="{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

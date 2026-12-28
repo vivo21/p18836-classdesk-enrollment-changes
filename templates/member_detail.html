@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load money %}
+{% block content %}
+  <section class="panel">
+    <h2>{{ member.name }}</h2>
+    <p class="muted">学员编号：{{ member.pk }}</p>
+    <h3>报名记录</h3>
+    <table>
+      <thead><tr><th>课程</th><th>状态</th><th>金额</th><th>报名时间</th><th>取消时间</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for enrollment in enrollments %}
+          <tr>
+            <td><a href="{% url 'course_detail' enrollment.course.pk %}">{{ enrollment.course.title }}</a></td>
+            <td>{{ enrollment.get_status_display }}</td>
+            <td>¥{{ enrollment.price_cents|money }}</td>
+            <td>{{ enrollment.created_at|date:"Y年n月j日 H:i" }}</td>
+            <td>{% if enrollment.cancelled_at %}{{ enrollment.cancelled_at|date:"Y年n月j日 H:i" }}{% else %}—{% endif %}</td>
+            <td>
+              {% if enrollment.status == "confirmed" %}
+                <form class="inline" method="post" action="{% url 'enrollment_cancel_form' enrollment.pk %}">
+                  {% csrf_token %}
+                  <button class="danger" type="submit">取消报名</button>
+                </form>
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6">还没有报名记录。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="panel">
+    <h3>账单明细</h3>
+    <table>
+      <thead><tr><th>类型</th><th>金额</th><th>说明</th><th>时间</th></tr></thead>
+      <tbody>
+        {% for entry in entries %}
+          <tr>
+            <td>{{ entry.get_kind_display }}</td>
+            <td>¥{{ entry.amount_cents|money }}</td>
+            <td>{{ entry.memo }}</td>
+            <td>{{ entry.created_at|date:"Y年n月j日 H:i" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4">还没有账单记录。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}
