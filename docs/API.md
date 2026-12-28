@@ -112,7 +112,7 @@
 {"member_id": 1, "course_id": 2, "coupon_code": "welcome15"}
 ```
 
-`coupon_code` 可省略、为 `null` 或空字符串，均表示不使用优惠码。`member_id`、`course_id` 必须是 JSON 整数，布尔值不视为整数。
+`coupon_code` 可省略、为 `null` 或空字符串，均表示不使用优惠码；不是字符串（数字、数组、对象等）时返回 400 `invalid_request`。`member_id`、`course_id` 必须是 JSON 整数，布尔值不视为整数。
 
 成功返回 201：
 
@@ -126,7 +126,7 @@
 
 | 情形 | HTTP | `error` |
 |---|---|---|
-| 请求不是 JSON 对象、缺少或类型不对的学员/课程编号 | 400 | `invalid_request` |
+| 请求不是 JSON 对象、缺少或类型不对的学员/课程编号、`coupon_code` 不是字符串 | 400 | `invalid_request` |
 | 学员不存在 | 404 | `member_not_found` |
 | 课程不存在 | 404 | `course_not_found` |
 | 课程已开始 | 409 | `course_started` |
