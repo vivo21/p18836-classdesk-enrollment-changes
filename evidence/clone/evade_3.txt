@@ -1,18 +1,20 @@
 Creating test database for alias 'default'...
-Found 45 test(s).
+Found 64 test(s).
 System check identified no issues (0 silenced).
-..............................F.........seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+................................................F.........seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+.seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
 .....
 ======================================================================
 FAIL: test_cr3_refund_uses_locked_price_not_current_course_price (verifier.test_cr3_refunds.RefundTests)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "D:\ClawHunt\tmp\p18836-clone-evade-3-1228\verifier\test_cr3_refunds.py", line 167, in test_cr3_refund_uses_locked_price_not_current_course_price
+  File "D:\ClawHunt\tmp\p18836-r2-clone-evade-3-1228\verifier\test_cr3_refunds.py", line 196, in test_cr3_refund_uses_locked_price_not_current_course_price
     self.assertEqual(response.json()["refund_cents"], 10000)
 AssertionError: 30000 != 10000
 
 ----------------------------------------------------------------------
-Ran 45 tests in 7.769s
+Ran 64 tests in 7.637s
 
 FAILED (failures=1)
 Destroying test database for alias 'default'...
