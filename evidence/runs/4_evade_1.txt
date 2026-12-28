@@ -1,13 +1,15 @@
 Creating test database for alias 'default'...
-Found 45 test(s).
+Found 64 test(s).
 System check identified no issues (0 silenced).
-..........F.............................seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+.................F........................................seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+.seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
+seeded members=8 courses=6 enrollments=18 charges=18 anchor=2026-12-28T22:00:00+08:00
 .....
 ======================================================================
 FAIL: test_cr1_offered_seat_blocks_new_enrollment_after_queue_empties (verifier.test_cr1_waitlist.WaitlistTests)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "D:\ClawHunt\tmp\p18836-clone-evade-1-1228\verifier\test_cr1_waitlist.py", line 227, in test_cr1_offered_seat_blocks_new_enrollment_after_queue_empties
+  File "D:\ClawHunt\deliverables\p18836-classdesk-enrollment-changes\verifier\test_cr1_waitlist.py", line 390, in test_cr1_offered_seat_blocks_new_enrollment_after_queue_empties
     self.assertEqual(newcomer.json()["enrollment"]["status"], "waitlisted")
 AssertionError: 'confirmed' != 'waitlisted'
 - confirmed
@@ -15,7 +17,7 @@ AssertionError: 'confirmed' != 'waitlisted'
 
 
 ----------------------------------------------------------------------
-Ran 45 tests in 8.289s
+Ran 64 tests in 6.674s
 
 FAILED (failures=1)
 Destroying test database for alias 'default'...
