@@ -19,14 +19,14 @@ PostgreSQL 17.6 @ 127.0.0.1:5433
 
 | 分支 | 测试数 | 结果 | 原始日志 |
 |---|---|---|---|
-| `main` | 45 | 37 未通过（16 failed、21 errors），8 通过，退出码 1 | `evidence/runs/1_baseline_main.txt` |
+| `main` | 45 | 38 未通过（16 failed、22 errors），7 通过，退出码 1 | `evidence/runs/1_baseline_main.txt` |
 | `solution-ref` | 45 | 全部通过，退出码 0 | `evidence/runs/2_solution_ref.txt` |
 | `alt-ref` | 45 | 全部通过，退出码 0 | `evidence/runs/3_alt_ref.txt` |
 | `evade-1` | 45 | 1 failed；`test_cr1_offered_seat_blocks_new_enrollment_after_queue_empties` | `evidence/runs/4_evade_1.txt` |
 | `evade-2` | 45 | 1 failed；`test_cr2_coupon_discount_rounds_half_up_exactly` | `evidence/runs/5_evade_2.txt` |
 | `evade-3` | 45 | 1 failed；`test_cr3_refund_uses_locked_price_not_current_course_price` | `evidence/runs/6_evade_3.txt` |
 
-基线仍有 8 个用例通过：基础页面渲染、可用名额报名与收费、未知实体错误、已开课拒绝、学员账单、种子数据、已取消状态与部分重入校验等保持 v1 行为的路径；其余新规则按变更单失败。
+基线仍有 7 个用例通过：取消后重新报名、基础页面渲染、可用名额的表单报名与收费、未知实体错误、已开课拒绝、学员账单与种子数据计数；其余新规则按变更单失败。
 
 ## 3. verifier 覆盖
 

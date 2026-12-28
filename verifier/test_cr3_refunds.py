@@ -26,7 +26,7 @@ class RefundTests(TestCase):
 
     def _enroll(self, price_cents=10000, start_delta=timedelta(days=8), member=None):
         course = make_course(
-            title="退款测试课",
+            title="结课规则课",
             capacity=5,
             price_cents=price_cents,
             start_at=timezone.now() + start_delta,
@@ -168,6 +168,10 @@ class RefundTests(TestCase):
     def test_cr3_member_page_shows_chinese_refund_ledger(self):
         _, enrollment_id = self._enroll(price_cents=10000, start_delta=timedelta(days=8))
         self.assertEqual(self._cancel(enrollment_id).status_code, 200)
+        _, body = member_json(self.client, self.member)
+        refunds = [entry for entry in body["ledger"] if entry["kind"] == "refund"]
+        self.assertEqual(len(refunds), 1)
+        self.assertEqual(refunds[0]["amount_cents"], 10000)
         response = self.client.get(f"/members/{self.member.pk}/")
         text = assert_chinese_page(self, response)
         for label in ("已取消", "报名收费", "退款"):
