@@ -1,0 +1,34 @@
+diff --git a/enrollments/services.py b/enrollments/services.py
+index e00da2a..a322cb0 100644
+--- a/enrollments/services.py
++++ b/enrollments/services.py
+@@ -146,7 +146,7 @@ def _quote(course, raw_coupon_code, now):
+     if (
+         course.early_bird_price_cents is not None
+         and course.early_bird_until is not None
+-        and now < course.early_bird_until
++        and now <= course.early_bird_until
+     ):
+         subtotal = course.early_bird_price_cents
+ 
+@@ -161,7 +161,7 @@ def _quote(course, raw_coupon_code, now):
+         raise DomainError("invalid_coupon", "优惠码不可用。", 400)
+     if coupon.valid_from is not None and now < coupon.valid_from:
+         raise DomainError("invalid_coupon", "优惠码不可用。", 400)
+-    if coupon.valid_until is not None and now >= coupon.valid_until:
++    if coupon.valid_until is not None and now > coupon.valid_until:
+         raise DomainError("invalid_coupon", "优惠码不可用。", 400)
+     discount = min(
+         (subtotal * coupon.percent_off + 50) // 100,
+@@ -274,9 +274,9 @@ def cancel_enrollment(enrollment_id, now=None):
+             if now >= course.start_at:
+                 raise DomainError("course_started", "课程已开始，无法取消。", 409)
+             lead = course.start_at - now
+-            if lead >= timedelta(days=7):
++            if lead > timedelta(days=7):
+                 percent = 100
+-            elif lead >= timedelta(hours=48):
++            elif lead > timedelta(hours=48):
+                 percent = 80
+             else:
+                 percent = 50
