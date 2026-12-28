@@ -95,8 +95,22 @@ EVIDENCE.md                 复现证据索引
 SELF-CHECK.md               公开自查摘要
 trajectory.md               构造与修复轨迹
 scripts/update_manifest.py  按当前分支重算 MANIFEST
+scripts/capture_evidence.py 重出 7 张截图、DOM 断言与 manifest
+requirements-evidence.txt   截图证据工具（playwright==1.66.1）
 MANIFEST.sha256             本分支跟踪文件的 SHA-256 清单（不包含清单自身）
 ```
+
+## 截图证据复跑
+
+在 `solution-ref` 分支的工作树中执行（需要本机已安装 Microsoft Edge；默认按 Windows Edge 路径，可用 `CLASS_DESK_EDGE_PATH` 覆盖）：
+
+```powershell
+$env:CLASS_DESK_DB_PASSWORD = "<本机 PostgreSQL 密码>"
+.\.venv\Scripts\python.exe -m pip install -r requirements-evidence.txt
+.\.venv\Scripts\python.exe scripts\capture_evidence.py
+```
+
+脚本默认使用并重置独立合成演示库 `classdesk_evidence`，可通过 `CLASS_DESK_DB_NAME` 指定；其它 `CLASS_DESK_DB_*` 变量沿用 `.env.example`。它自动迁移、执行确定性 `seed_demo --reset --anchor 2026-12-28T22:00:00+08:00`、启动本地 Django 服务、用 Playwright + Edge 抓取 7 张图、运行标签/几何/数据库断言并覆盖 `evidence/screenshots/` 下的 PNG、`manifest.json` 与 `assertions.json`。任一断言失败会以非零退出码结束；脚本不读取或写入任何平台凭证。
 
 ## verifier 设计
 verifier 共 64 个测试：CR-01 候补/容量/错误码/并发 26、CR-02 计价/优惠/边界/并发 16、CR-03 分档退款/边界/并发 14、回归 8。测试只通过公开页面、JSON 接口和 v1 基础模型字段观察行为；新增快照字段由公开 API 读取。
