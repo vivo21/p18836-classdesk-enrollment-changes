@@ -5,8 +5,8 @@
   "ledger_count": 18,
   "member_sha256": "25dcfe7612e4d6672bcd172cc70d88b9b933acd5d0434556dc21e3672f13ad86",
   "course_sha256": "5099f82435c12fe4de83e375ecd9748be65b7a19f10fc99f3a1aa86022e8605b",
-  "enrollment_sha256": "4b80a5ae9ba9b547c8d40b711b37bee15ab7e66dbb6d64a796ff3edc39cf98e4",
-  "ledger_sha256": "5527416739d204e8c1bd7fba228e4a3e9f73e78fabfe2852555b6e91481cf4c2",
+  "enrollment_sha256": "e6316344a820661827b8dde121109035a4e827b30a3201bf27f41ba67c62c62e",
+  "ledger_sha256": "7fa9dc9d80e6439dafbff4dddd3adafb6a142f017f914295e3237ec43481b19b",
   "backfill": {
     "subtotal_cents": {
       "rows": 18,

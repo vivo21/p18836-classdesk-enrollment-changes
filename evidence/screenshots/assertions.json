@@ -1,31 +1,57 @@
 {
   "01-home.png": {
     "url": "http://127.0.0.1:8188/",
-    "status": 200,
-    "labels_found": {
+    "viewport": "1440x1000",
+    "scroll_y": 0,
+    "labels": {
+      "课程总览": true,
       "已确认": true,
       "候补": true,
       "待确认": true,
       "基础摄影构图": true,
       "课程已满": true
     },
-    "ok": true
+    "geometry": {
+      "course_rows": 6
+    },
+    "db_checks": {},
+    "dom_assertions_ok": true,
+    "latin_letters_in_visible_text": []
   },
   "02-early-bird-coupon-course.png": {
     "url": "http://127.0.0.1:8188/courses/2/",
-    "status": 200,
-    "labels_found": {
+    "viewport": "1440x1700",
+    "scroll_y": 0,
+    "labels": {
       "早鸟价": true,
       "优惠码": true,
       "选择学员": true,
-      "立即报名": true
+      "立即报名": true,
+      "陶艺拉坯两周班": true
     },
-    "ok": true
+    "geometry": {
+      "coupon_input": {
+        "x": 187,
+        "y": 443,
+        "width": 322,
+        "height": 34
+      },
+      "submit_button": {
+        "x": 187,
+        "y": 493,
+        "width": 88,
+        "height": 37
+      }
+    },
+    "db_checks": {},
+    "dom_assertions_ok": true,
+    "latin_letters_in_visible_text": []
   },
   "03-waitlist-offer-course.png": {
     "url": "http://127.0.0.1:8188/courses/3/",
-    "status": 200,
-    "labels_found": {
+    "viewport": "1440x1700",
+    "scroll_y": 0,
+    "labels": {
       "加入候补": true,
       "候补队列": true,
       "沈予安": true,
@@ -36,18 +62,126 @@
       "候补中": true,
       "取消候补": true
     },
-    "ok": true
+    "geometry": {
+      "queue_heading": {
+        "x": 187,
+        "y": 311,
+        "width": 1066,
+        "height": 24
+      },
+      "accept_button": {
+        "x": 872.48,
+        "y": 1056,
+        "width": 88,
+        "height": 37
+      },
+      "decline_button": {
+        "x": 964.94,
+        "y": 1056,
+        "width": 88,
+        "height": 37
+      }
+    },
+    "db_checks": {},
+    "dom_assertions_ok": true,
+    "latin_letters_in_visible_text": []
   },
   "04-member-refund-ledger.png": {
     "url": "http://127.0.0.1:8188/members/1/",
-    "status": 200,
-    "labels_found": {
+    "viewport": "1440x1000",
+    "scroll_y": 0,
+    "labels": {
       "已取消": true,
       "报名收费": true,
       "退款": true,
       "158.40": true,
       "基础摄影构图": true
     },
-    "ok": true
+    "geometry": {
+      "refund_message": null
+    },
+    "db_checks": {},
+    "dom_assertions_ok": true,
+    "latin_letters_in_visible_text": []
+  },
+  "05-enroll-success.png": {
+    "url": "http://127.0.0.1:8188/courses/2/",
+    "viewport": "1440x1700",
+    "scroll_y": 0,
+    "labels": {
+      "报名成功": true,
+      "已收取 ¥208.00": true,
+      "林澈": true,
+      "已确认": true,
+      "陶艺拉坯两周班": true
+    },
+    "geometry": {
+      "feedback": {
+        "x": 160,
+        "y": 93,
+        "width": 1120,
+        "height": 47
+      }
+    },
+    "db_checks": {
+      "enrollment_id": 21,
+      "price_cents": 20800,
+      "charge_cents": 20800
+    },
+    "dom_assertions_ok": true,
+    "latin_letters_in_visible_text": []
+  },
+  "06-enroll-error-invalid-coupon.png": {
+    "url": "http://127.0.0.1:8188/courses/4/",
+    "viewport": "1440x1700",
+    "scroll_y": 0,
+    "labels": {
+      "报名未完成": true,
+      "优惠码不可用": true,
+      "周知夏": true,
+      "手工皮具小包": true,
+      "优惠码": true
+    },
+    "geometry": {
+      "feedback": {
+        "x": 160,
+        "y": 93,
+        "width": 1120,
+        "height": 47
+      }
+    },
+    "db_checks": {
+      "enrollment_created": false
+    },
+    "dom_assertions_ok": true,
+    "latin_letters_in_visible_text": []
+  },
+  "07-cancel-success-refund.png": {
+    "url": "http://127.0.0.1:8188/members/4/",
+    "viewport": "1440x1000",
+    "scroll_y": 0,
+    "labels": {
+      "报名已取消": true,
+      "账单已同步": true,
+      "已取消": true,
+      "退款": true,
+      "报名收费": true
+    },
+    "geometry": {
+      "feedback": {
+        "x": 160,
+        "y": 93,
+        "width": 1120,
+        "height": 47
+      }
+    },
+    "db_checks": {
+      "before_confirmed": 2,
+      "after_confirmed": 1,
+      "cancelled_enrollment_id": 4,
+      "refund_cents": 26800
+    },
+    "dom_assertions_ok": true,
+    "latin_letters_in_visible_text": []
   }
 }
